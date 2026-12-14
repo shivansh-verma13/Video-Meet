@@ -12,7 +12,7 @@ export function startNotesExport({
   if (typeof proposalId !== 'string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(proposalId)) throw new Error('INVALID_PROPOSAL');
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000) throw new Error('INVALID_TIMEOUT');
   // A unique browsing context prevents reusing an older consent popup.
-  const popup = windowRef.open(new URL('/meeting-note-export', origin).href, '_blank', 'popup,width=540,height=690');
+  const popup = windowRef.open(new URL('/export/meeting', origin).href, '_blank', 'popup,width=540,height=690');
   if (!popup) return Promise.resolve({outcome:'popup-blocked'});
   const deadline = now() + timeoutMs;
   const requestAbort = new AbortController();
@@ -55,7 +55,7 @@ export function startNotesExport({
     }).then(result => {
       if (finished) return;
       if (typeof result?.proof !== 'string' || !/^[a-zA-Z0-9_-]{32,256}$/.test(result.proof) ||
-          !Number.isFinite(result?.expiresAt)) return end('failed');
+          result?.consentUrl !== new URL('/export/meeting', origin).href || !Number.isFinite(result?.expiresAt)) return end('failed');
       if (now() >= result.expiresAt) return end('expired');
       grant = {proof:result.proof,expiresAt:result.expiresAt};
       clearTimeout(timer);
