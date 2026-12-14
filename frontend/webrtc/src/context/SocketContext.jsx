@@ -39,7 +39,7 @@ export const SocketProvider = ({ children }) => {
   useEffect(() => {
     let disposed = false;
     let localStream;
-    const socket = io(import.meta.env.VITE_SIGNALING_URL || "https://videomeetbackend.onrender.com", {
+    const socket = io(process.env.REACT_APP_SIGNALING_URL || "https://videomeetbackend.onrender.com", {
       autoConnect: false,
     });
     socketRef.current = socket;
