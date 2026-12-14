@@ -12,8 +12,8 @@ function fixture(){
 }
 test('no secret in URL, exact source and origin, transfer once, no save authorization',async()=>{
   const f=fixture(), calls=[];
-  const run=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',createRequest:async args=>{calls.push(args);return {proof,expiresAt:Date.now()+10000}}});
-  assert.equal(f.opens[0][0],origin+'/meeting-note-export');
+  const run=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',createRequest:async args=>{calls.push(args);return {proof,consentUrl:origin+'/export/meeting',expiresAt:Date.now()+10000}}});
+  assert.equal(f.opens[0][0],origin+'/export/meeting');
   await flush();
   assert.deepEqual(Object.keys(calls[0]).sort(),['proposalId','signal']);
   f.message({type:'notes-export:ready'},'https://different.example.test');
@@ -30,12 +30,12 @@ test('no secret in URL, exact source and origin, transfer once, no save authoriz
 });
 test('expiry/abort never transfers proof, popup blocked does not create a request',async()=>{
   const f=fixture();
-  const expired=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',createRequest:async()=>({proof,expiresAt:1})});
+  const expired=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',createRequest:async()=>({proof,consentUrl:origin+'/export/meeting',expiresAt:1})});
   f.message({type:'notes-export:ready'});
   assert.deepEqual(await expired,{outcome:'expired'});
   assert.deepEqual(f.posts,[]);
   const controller=new AbortController();
-  const pending=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',signal:controller.signal,createRequest:async()=>({proof,expiresAt:Date.now()+10000})});
+  const pending=startNotesExport({windowRef:f.w,notesOrigin:origin,proposalId:'moonbrief',signal:controller.signal,createRequest:async()=>({proof,consentUrl:origin+'/export/meeting',expiresAt:Date.now()+10000})});
   controller.abort();
   assert.deepEqual(await pending,{outcome:'declined'});
   const blocked=await startNotesExport({windowRef:{open:()=>null},notesOrigin:origin,proposalId:'moonbrief',createRequest:()=>assert.fail('created request without window')});
