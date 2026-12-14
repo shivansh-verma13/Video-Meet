@@ -19,7 +19,7 @@ const build = path.resolve(process.env.VIDEOMEET_BUILD || "build");
  const { registerCallSignaling } = await import(pathToFileURL(path.join(backend, "signaling.js")));
  const server = createServer((req, res) => {
   const file = path.join(build, req.url === "/" ? "index.html" : req.url);
-  if (!file.startsWith(build+"/") || !fs.existsSync(file)) {res.writeHead(404).end();return;}
+  if (!file.startsWith(build+path.sep) || !fs.existsSync(file)) {res.writeHead(404).end();return;}
   const type={".html":"text/html",".js":"application/javascript",".css":"text/css",".png":"image/png",".svg":"image/svg+xml"};
   res.setHeader("content-type",type[path.extname(file)]||"application/octet-stream");
   fs.createReadStream(file).pipe(res);
