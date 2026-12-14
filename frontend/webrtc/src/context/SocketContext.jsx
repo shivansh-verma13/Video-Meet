@@ -1,7 +1,8 @@
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { io } from "socket.io-client";
-import Peer from "simple-peer";
+// The browser build includes the stream shims needed during peer shutdown.
+import Peer from "simple-peer/simplepeer.min.js";
 
 export const SocketContext = createContext(null);
 
