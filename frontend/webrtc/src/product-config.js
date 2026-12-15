@@ -15,7 +15,9 @@ export async function loadVideoMeetConfig({ offline = false, origin, fetchImpl, 
     return {
       productMode: true,
       authClient: createVideoMeetAuth({ fetchImpl }),
-      liveCallConfig: { signalingUrl: origin },
+      liveCallConfig: { signalingUrl: config.callMode === "off" ? null : origin },
+      ...(config.callMode === "off" || typeof config.signupEnabled === "boolean" ? { signupEnabled: config.signupEnabled === true } : {}),
+      ...(config.accountDeletionEnabled === true ? { accountDeletionEnabled: true } : {}),
       // The sample recap is not a real meeting record; no real export client is wired here.
     };
   } catch {
