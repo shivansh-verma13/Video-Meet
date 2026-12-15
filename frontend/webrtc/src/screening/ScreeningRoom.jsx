@@ -71,13 +71,13 @@ function Call({ controls, consent, setConsent }) {
     </aside>
   </div></>;
 }
-function Record({ draft, edit, approve, approval, selected, toggle }) {
+function Record({ draft, edit, approve, approval, selected, toggle, exportUnavailable }) {
   return <><Header eyebrow="Northline design review / After the call" title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
     <section className="sr-section"><span className="sr-tag">AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
       <details className="sr-brief"><summary>View supporting transcript · {recordSource.timestamp}</summary><p>Maya: “Let’s use the courtyard photo. {recordSource.text}”</p></details>
       <fieldset><legend>Follow-up tasks</legend>{decisions.map(x => <label key={x.id} className="sr-check"><input type="checkbox" checked={selected.includes(x.id)} onChange={() => toggle(x.id)} />{x.text}</label>)}</fieldset>
       <div className="sr-actions"><button type="button" className="sr-button" onClick={approve} disabled={!draft.trim() || Boolean(approval)}>{approval ? "Recap approved" : "Approve recap and tasks"}</button>
-      {approval ? <ButtonLink to={base + "/notes"} secondary>Save to Notes</ButtonLink> : <button type="button" className="sr-button" disabled>Save to Notes</button>}</div>
+      {exportUnavailable ? <button type="button" className="sr-button" disabled>Notes export unavailable</button> : approval ? <ButtonLink to={base + "/notes"} secondary>Save to Notes</ButtonLink> : <button type="button" className="sr-button" disabled>Save to Notes</button>}</div>
       <p role="status">{approval ? "Approved. Editing the draft or tasks will require approval again." : "Approve the recap and tasks before saving."}</p>
     </section><Evidence />
   </div></>;
@@ -167,11 +167,24 @@ function ExportPilot({ approval, userId, client, approvedExport }) {
     <h3>Nothing is saved without your approval in Notes</h3><p>If you skip or close the Notes window, your recap stays in VideoMeet.</p></aside></div></>;
 }
 
-export default function ScreeningRoom({ authClient, exportClient, liveCallConfig } = {}) {
+function NotesUnavailable() {
+  return <><Header eyebrow="Northline design review / Export recap" title="Take the recap with you.">
+    <p>Saving to Notes isn’t available in this build. You can keep using VideoMeet without connecting Notes.</p>
+  </Header><ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink></>;
+}
+
+export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig } = {}) {
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
-  const liveAvailable = validSignalingOrigin(liveCallConfig?.signalingUrl);
+  const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
+  const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
+  const liveRoom = auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> :
+    signedIn ? <Suspense fallback={<p role="status">Opening live call…</p>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense> :
+      <><Header eyebrow="VideoMeet / Live call" title="Sign in to join a live call">
+        <p>Use a VideoMeet account. You don’t need a Notes account to call.</p>
+      </Header><div className="sr-actions"><ButtonLink to={base + "/sign-in"}>Sign in to VideoMeet</ButtonLink>
+        <ButtonLink to={base + "/room"} secondary>Try a sample meeting</ButtonLink></div></>;
   const location = useLocation();
   const layout = useRef(null);
   const approvedExport = useRef(null);
@@ -204,16 +217,16 @@ export default function ScreeningRoom({ authClient, exportClient, liveCallConfig
         <Route index element={<Landing />} />
         <Route path="sign-in" element={<VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} />} />
         <Route path="sign-up" element={<VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
-        {liveAvailable && <Route path="live" element={<Suspense fallback={<p role="status">Opening live call…</p>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense>} />}
+        {liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
-        <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} />} />
-        <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />
+        <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
+        <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : productMode ? <NotesUnavailable /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />
         <Route path="notes/sample" element={saved ? <><Header eyebrow="Saved in sample Notes" title={saved.title} /><article className="sr-paper"><p>{saved.body}</p>{saved.tasks.length > 0 && <ul>{saved.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul>}</article><p><Link to={base + "/notes"}>Back to Notes connection</Link></p></> : <Navigate to={base + "/notes"} replace />} />
         <Route path="*" element={<Navigate to={base} replace />} />
       </Routes>
     </main>
-    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live call pilot · no recording, recap generation, or Notes connection" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
+    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : productMode ? "Screening Room sample · fictional meeting and recap" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
   </div>;
 }

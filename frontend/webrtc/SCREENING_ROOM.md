@@ -24,3 +24,18 @@ Compared the prior 1440px and 390px Chromium captures against both approved shee
 ## Independent sign-in and optional export pilot
 
 The Screening Room has its own VideoMeet account screen, using a fictional local client by default and preserving guest use. The optional export pilot is dependency-injected: pass authenticated `authClient` and `exportClient` with a canonical `notesOrigin` and a server-authenticated `createRequest({proposalId,signal})` operation. The exported/demo App does not inject those clients. An authenticated draft must already have an immutable server-side approval; the local sample's selection is not server authorization. The notes popup is the only place to approve the write and see the saved note link. The rest of VideoMeet does not depend on it.
+
+## Product entry and live signaling review
+
+The default URL now opens Screening Room instead of the incompatible legacy lobby.
+A deployment serves the frontend and an explicit same-origin `GET /videomeet/config`
+returning JSON `{"mode":"product"}` to enable real sign-in and calling. Missing,
+invalid, unavailable, or offline configuration falls back to the fictional sample,
+which never initializes live calling. In product mode, `/auth/*` and `/socket.io`
+are served on the same origin; the authenticated session is required for live call setup,
+and camera and microphone remain off until the user selects Start.
+
+The current build does not connect a sample recap to a real Notes account. The opt-in
+cross-app export remains a separately injected pilot until a real meeting record and
+its server-side approval are available. Neither the Windows gate nor hosted
+Wi-Fi-to-cellular verification is replaced by this change.

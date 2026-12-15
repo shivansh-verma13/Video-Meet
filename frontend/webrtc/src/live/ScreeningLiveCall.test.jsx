@@ -31,6 +31,8 @@ jest.mock("simple-peer/simplepeer.min.js", () => function Peer(options) {
 });
 
 const signalingUrl = "http://127.0.0.1:5917";
+const signedIn = { authenticated: true, user: { id: "fixture-account", username: "fixture" } };
+const authClient = { initialSession: signedIn };
 const video = { enabled: true, stop: jest.fn() };
 const audio = { enabled: true, stop: jest.fn() };
 const mockStream = {
@@ -49,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 test("default and invalid configurations leave the existing sample untouched", () => {
-  render(<MemoryRouter initialEntries={["/screening/live"]}><App sampleOnly liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "The call is only half the work." })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
   expect(capture).not.toHaveBeenCalled();
@@ -57,7 +59,7 @@ test("default and invalid configurations leave the existing sample untouched", (
 });
 
 test("explicit setup gates synthetic media, handles answer/hang up/call again, and stops media on leave", async () => {
-  render(<MemoryRouter initialEntries={["/screening"]}><App sampleOnly liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "Join a live call" }));
   expect(await screen.findByRole("heading", { name: "Live call" })).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
@@ -124,7 +126,7 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
 });
 
 test("the caller gets the full media timeout after a late answer, and unanswered calls end separately", async () => {
-  render(<MemoryRouter initialEntries={["/screening/live"]}><App sampleOnly liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "Start camera and microphone" }));
   expect(await screen.findByText("Ready to call.")).toBeVisible();
   Object.defineProperty(window, "crypto", { configurable: true, value: { randomUUID: jest.fn(() => "test-call-id") } });
