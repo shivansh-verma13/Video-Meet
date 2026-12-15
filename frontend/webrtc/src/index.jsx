@@ -1,18 +1,17 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import App from "./App.js";
-import { BrowserRouter } from "react-router-dom";
-import { SocketProvider } from "./context/SocketContext.jsx";
+import App from "./App.jsx";
+import { BrowserRouter, MemoryRouter } from "react-router-dom";
+
+const offlinePreview = document.querySelector('meta[name="screening-offline-preview"]');
+const Router = offlinePreview ? MemoryRouter : BrowserRouter;
+const initialEntries = offlinePreview ? ["/screening"] : undefined;
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
-    <BrowserRouter>
-      <SocketProvider>
-        <App />
-      </SocketProvider>
-    </BrowserRouter>
+    <Router initialEntries={initialEntries}><App sampleOnly={Boolean(offlinePreview)} /></Router>
   </React.StrictMode>
 );
 

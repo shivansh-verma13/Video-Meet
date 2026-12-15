@@ -1,0 +1,117 @@
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { base } from "../screening/fixtures";
+import { validSignalingOrigin } from "./live-config";
+import { LiveCallContext, LiveCallProvider } from "./LiveCallProvider";
+
+function LiveVideo({ media, muted = false, label, caption, onPlaying }) {
+  const video = useRef(null);
+  const [playBlocked, setPlayBlocked] = useState(false);
+
+  useLayoutEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    let active = true;
+    setPlayBlocked(false);
+    if (node.srcObject !== media) node.srcObject = media;
+    const requestPlayback = async () => {
+      if (!media) return;
+      try {
+        await node.play();
+      } catch (error) {
+        if (active && error?.name !== "AbortError") setPlayBlocked(true);
+      }
+    };
+    requestPlayback();
+    return () => {
+      active = false;
+      if (node.srcObject === media) node.srcObject = null;
+    };
+  }, [media]);
+
+  const retry = async () => {
+    const node = video.current;
+    if (!node || node.srcObject !== media) return;
+    try {
+      await node.play();
+      if (video.current === node && node.srcObject === media) setPlayBlocked(false);
+    } catch {
+      if (video.current === node && node.srcObject === media) setPlayBlocked(true);
+    }
+  };
+  return <>
+    <figure className="sr-stage sr-live-stage"><video ref={video} autoPlay playsInline muted={muted} onPlaying={onPlaying} aria-label={label} /><figcaption className="sr-stage-chip">{caption}</figcaption></figure>
+    {playBlocked && !muted && <button type="button" className="sr-button sr-secondary" onClick={retry}>Play participant audio and video</button>}
+  </>;
+}
+
+function CallControls({ stop }) {
+  const { call, dialing, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
+  const [id, setId] = useState("");
+  const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const [playingStream, setPlayingStream] = useState(null);
+  const isIncoming = call.isReceivedCall && !callAccepted;
+  const isBusy = Boolean(callAccepted || dialing || isIncoming);
+  const ready = Boolean(stream && me);
+  const targetId = id.trim();
+  const failureMessage = connectionError === "no-answer" ? "No answer. You can call again." :
+    connectionError === "no-media" ? "The call was answered, but audio and video didn’t connect. You can try again." :
+    "Couldn’t connect the call. You can try again.";
+  const state = mediaError ? "Can’t access the camera or microphone." : connectionError ? failureMessage :
+    peerConnected && remoteStream && playingStream === remoteStream ? "Call connected." :
+    callAccepted ? "Call answered. Waiting for the other participant’s media." :
+    dialing ? "Calling. Waiting for an answer." : isIncoming ? "Incoming call." :
+    !stream ? "Waiting for camera and microphone access." : !me ? "Connecting to the call server." :
+    callEnded ? "Call ended. You can call again." : "Ready to call.";
+  function toggle(kind, disabled, setDisabled) {
+    const tracks = kind === "audio" ? stream?.getAudioTracks() : stream?.getVideoTracks();
+    if (!tracks?.length) return;
+    tracks.forEach(track => { track.enabled = disabled; });
+    setDisabled(!disabled);
+  }
+  return <>
+    <p role="status" className="sr-live-status">{state}</p>
+    {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
+    <div className="sr-grid sr-call sr-live-grid">
+      <div>
+        <LiveVideo media={stream} muted label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
+        {callAccepted && <LiveVideo media={remoteStream} label="Other participant’s video" caption="Other participant" onPlaying={() => { if (remoteStream) setPlayingStream(remoteStream); }} />}
+        <div className="sr-controls sr-toolbar" role="group" aria-label="Live call controls">
+          <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}>{muted ? "Unmute microphone" : "Mute microphone"}</button>
+          <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}>{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
+          {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}>{isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
+        </div>
+      </div>
+      <section className="sr-card" aria-label="Connect with another participant">
+        <h2>Connect with another participant</h2>
+        <label htmlFor="sr-my-call-id">My call ID</label>
+        <input id="sr-my-call-id" readOnly value={me} autoComplete="off" onFocus={e => e.currentTarget.select()} />
+        <p>Share your call ID with the person you want to reach.</p>
+        {isIncoming && <button type="button" className="sr-button" disabled={!ready} onClick={answerCall}>Answer call</button>}
+        <form className="sr-auth-form" onSubmit={e => {
+          e.preventDefault();
+          if (ready && !isBusy && targetId && targetId !== me) callUser(targetId);
+        }}>
+          <label htmlFor="sr-target-call-id">Participant call ID</label>
+          <input id="sr-target-call-id" value={id} onChange={e => setId(e.target.value)} maxLength={100} autoComplete="off" />
+          <button className="sr-button" disabled={!ready || isBusy || !targetId || targetId === me}>Call participant</button>
+        </form>
+      </section>
+    </div>
+    <button type="button" className="sr-button sr-secondary" onClick={stop}>Stop live setup</button>
+  </>;
+}
+
+export default function ScreeningLiveCall({ signalingUrl }) {
+  const [setup, setSetup] = useState(false);
+  const heading = useRef(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  if (!validSignalingOrigin(signalingUrl)) return null;
+  return <>
+    <header className="sr-heading"><p className="sr-kicker">VideoMeet / Live call pilot</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Talk to one other participant by sharing a call ID. This room doesn’t record or generate a recap, and Notes isn’t needed.</p></header>
+    {setup ? <LiveCallProvider signalingUrl={signalingUrl}><CallControls stop={() => setSetup(false)} /></LiveCallProvider>
+      : <><p className="sr-live-status">Your camera and microphone are off until you start setup.</p><button type="button" className="sr-button" onClick={() => setSetup(true)}>Start camera and microphone</button></>}
+    <p className="sr-auth-sample"><Link to={base + "/room"}>Open the fictional sample instead</Link></p>
+  </>;
+}
