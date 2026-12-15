@@ -1,0 +1,233 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import App from "../App";
+
+const mockSockets = [];
+const mockPeers = [];
+jest.mock("socket.io-client", () => ({
+  io: () => {
+    const handlers = {};
+    const socket = { id: "my-call-id", connected: false, handlers,
+      on: (name, handler) => { handlers[name] = handler; },
+      removeAllListeners: jest.fn(),
+      connect: () => { socket.connected = true; handlers.connect(); },
+      disconnect: jest.fn(),
+      emit: jest.fn(),
+      timeout: () => socket,
+    };
+    mockSockets.push(socket);
+    return socket;
+  },
+}));
+jest.mock("simple-peer/simplepeer.min.js", () => function Peer(options) {
+  const handlers = {};
+  const peer = { options, handlers,
+    on: (name, handler) => { handlers[name] = handler; },
+    signal: jest.fn(signal => { if (!options.initiator && !signal.delayForTest) handlers.signal({ answer: signal }); }),
+    destroy: jest.fn(),
+  };
+  mockPeers.push(peer);
+  return peer;
+});
+
+const signalingUrl = "http://127.0.0.1:5917";
+const signedIn = { authenticated: true, user: { id: "fixture-account", username: "fixture" } };
+const authClient = { initialSession: signedIn };
+const video = { enabled: true, stop: jest.fn() };
+const audio = { enabled: true, stop: jest.fn() };
+const mockStream = {
+  getTracks: () => [video, audio],
+  getVideoTracks: () => [video],
+  getAudioTracks: () => [audio],
+};
+const capture = jest.fn(async () => mockStream);
+beforeEach(() => {
+  mockSockets.length = 0;
+  mockPeers.length = 0;
+  capture.mockResolvedValue(mockStream);
+  jest.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  video.enabled = audio.enabled = true;
+  Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: capture }, configurable: true });
+});
+afterEach(() => jest.restoreAllMocks());
+test("default and invalid configurations leave the existing sample untouched", () => {
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
+  expect(screen.getByRole("heading", { name: "The call is only half the work." })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
+  expect(capture).not.toHaveBeenCalled();
+  expect(mockSockets).toHaveLength(0);
+});
+
+test("explicit setup gates synthetic media, handles answer/hang up/call again, and stops media on leave", async () => {
+  render(<MemoryRouter initialEntries={["/"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("link", { name: "Join a live call" }));
+  expect(await screen.findByRole("heading", { name: "Live call" })).toBeVisible();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.queryByText(/generated summary/i)).not.toBeInTheDocument();
+  expect(mockSockets).toHaveLength(0);
+  expect(capture).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Start camera and microphone" }));
+  expect(await screen.findByText("Ready to call.")).toBeVisible();
+  expect(capture).toHaveBeenCalledWith({ audio: true, video: true });
+  expect(screen.getByLabelText("Your camera").srcObject).toBe(mockStream);
+  expect(screen.getByLabelText("My call ID")).toHaveValue("my-call-id");
+  fireEvent.click(screen.getByRole("button", { name: "Mute microphone" }));
+  expect(audio.enabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Turn off camera" }));
+  expect(video.enabled).toBe(false);
+
+  await act(async () => mockSockets[0].handlers.calluser({ callId: "first", from: "other", signal: { offer: "first" } }));
+  fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
+  expect(mockSockets[0].emit).toHaveBeenCalledWith("answercall", { callId: "first", signal: { answer: { offer: "first" } } });
+  const participantMedia = screen.getByLabelText("Other participant’s video");
+  const playParticipant = jest.fn().mockRejectedValueOnce(new DOMException("Autoplay denied", "NotAllowedError")).mockResolvedValueOnce(undefined);
+  Object.defineProperty(participantMedia, "play", { value: playParticipant });
+  const remote = { synthetic: true };
+  await act(async () => mockPeers[0].handlers.stream(remote));
+  expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
+  expect(participantMedia.srcObject).toBe(remote);
+  expect(playParticipant).toHaveBeenCalledTimes(1);
+  fireEvent.click(await screen.findByRole("button", { name: "Play participant audio and video" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Play participant audio and video" })).not.toBeInTheDocument());
+  expect(playParticipant).toHaveBeenCalledTimes(2);
+  Object.defineProperties(participantMedia, {videoWidth: { value: 640 }, videoHeight: { value: 480 }, currentTime: { value: 0.1 }, paused: { value: false }, readyState: { value: 2 }});
+  fireEvent.playing(participantMedia);
+  expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
+  await act(async () => mockPeers[0].handlers.connect());
+  expect(screen.getByText("Call connected.")).toBeVisible();
+  await act(async () => mockSockets[0].handlers.callended({ callId: "unrelated" }));
+  expect(screen.getByText("Call connected.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Hang up" }));
+  expect(screen.getByText("Call ended. You can call again.")).toBeVisible();
+  expect(mockPeers[0].destroy).toHaveBeenCalledTimes(1);
+  expect(mockSockets[0].emit).toHaveBeenCalledWith("endcall", { callId: "first" });
+  expect(screen.queryByLabelText("Other participant’s video")).not.toBeInTheDocument();
+  expect(participantMedia.srcObject).toBeNull();
+
+  jest.useFakeTimers();
+  await act(async () => mockSockets[0].handlers.calluser({ callId: "second", from: "other", signal: { offer: "second" } }));
+  fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
+  expect(mockPeers).toHaveLength(2);
+  expect(capture).toHaveBeenCalledTimes(1);
+  act(() => jest.advanceTimersByTime(24999));
+  expect(screen.getByText("Call answered. Waiting for the other participant’s media.")).toBeVisible();
+  act(() => jest.advanceTimersByTime(1));
+  jest.useRealTimers();
+  expect(mockPeers[1].destroy).toHaveBeenCalledTimes(1);
+  expect(mockSockets[0].emit).toHaveBeenCalledWith("endcall", { callId: "second" });
+  expect(screen.getByText("The call was answered, but audio and video didn’t connect. You can try again.")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Participant call ID"), { target: { value: "next-call-id" } });
+  expect(screen.getByRole("button", { name: "Call participant" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Stop live setup" }));
+  await waitFor(() => expect(mockSockets[0].disconnect).toHaveBeenCalledTimes(1));
+  expect(video.stop).toHaveBeenCalledTimes(1);
+  expect(audio.stop).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Start camera and microphone" })).toBeVisible();
+});
+
+test("the caller gets the full media timeout after a late answer, and unanswered calls end separately", async () => {
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Start camera and microphone" }));
+  expect(await screen.findByText("Ready to call.")).toBeVisible();
+  Object.defineProperty(window, "crypto", { configurable: true, value: { randomUUID: jest.fn(() => "test-call-id") } });
+  jest.useFakeTimers();
+  try {
+    fireEvent.change(screen.getByLabelText("Participant call ID"), { target: { value: "other" } });
+    fireEvent.click(screen.getByRole("button", { name: "Call participant" }));
+    act(() => mockPeers[0].handlers.signal({ offer: "first" }));
+    const offer = mockSockets[0].emit.mock.calls.find(([name]) => name === "calluser");
+    act(() => offer[2](null, { ok: true }));
+    act(() => jest.advanceTimersByTime(40000));
+    expect(screen.getByText("Calling. Waiting for an answer.")).toBeVisible();
+    act(() => mockSockets[0].handlers.callaccepted({ callId: offer[1].callId, signal: { answer: "first" } }));
+    act(() => jest.advanceTimersByTime(24999));
+    expect(screen.getByText("Call answered. Waiting for the other participant’s media.")).toBeVisible();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.getByText(/audio and video didn’t connect/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Call participant" }));
+    act(() => jest.advanceTimersByTime(60000));
+    expect(screen.getByText("No answer. You can call again.")).toBeVisible();
+  } finally {
+    jest.useRealTimers();
+    delete window.crypto;
+  }
+});
+
+test("answer immediately acknowledges a tap while WebRTC gathers candidates", async () => {
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Start camera and microphone" }));
+  expect(await screen.findByText("Ready to call.")).toBeVisible();
+  act(() => mockSockets[0].handlers.calluser({ callId: "slow", from: "other", signal: { delayForTest: true } }));
+  fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
+  expect(screen.getByRole("button", { name: "Answering…" })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent("Answering call.");
+  expect(mockSockets[0].emit).not.toHaveBeenCalledWith("answercall", expect.anything());
+  act(() => mockPeers[0].handlers.signal({ answer: "ready" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Call answered.");
+  expect(mockSockets[0].emit).toHaveBeenCalledWith("answercall", {callId: "slow", signal: { answer: "ready" }});
+});
+
+test("transport alone cannot mark a first call ready or cancel the missing-video deadline", async () => {
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Start camera and microphone" }));
+  await screen.findByText("Ready to call.");
+  jest.useFakeTimers();
+  try {
+    act(() => mockSockets[0].handlers.calluser({callId:"no-picture",from:"other",signal:{offer:"first"}}));
+    fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
+    act(() => mockPeers[0].handlers.connect());
+    act(() => mockPeers[0].handlers.stream({synthetic:true}));
+    fireEvent.playing(screen.getByLabelText("Other participant’s video"));
+    expect(screen.getByText("Waiting for the first frame")).toBeVisible();
+    expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(25000));
+    expect(screen.getByRole("status")).toHaveTextContent("audio and video didn’t connect");
+    expect(mockPeers[0].destroy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("Other participant’s video")).not.toBeInTheDocument();
+  } finally { jest.useRealTimers(); }
+});
+
+test("a late presented frame permits connection; stale frame after hang-up cannot validate redial", async () => {
+  const callbacks = new Map();
+  Object.defineProperties(HTMLVideoElement.prototype,{
+    requestVideoFrameCallback:{configurable:true,value:function(cb){ callbacks.set(this,cb); return 1; }},
+    cancelVideoFrameCallback:{configurable:true,value:jest.fn()},
+  });
+  const setDimensions = element => Object.defineProperties(element,{videoWidth:{value:640},videoHeight:{value:480}});
+  const healthy = () => ({getVideoTracks:()=>[{readyState:"live",muted:false}]});
+  try {
+    render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+    await screen.findByText("Ready to call.");
+    jest.useFakeTimers();
+    const accept = id => {
+      act(() => mockSockets[0].handlers.calluser({callId:id,from:"other",signal:{offer:id}}));
+      fireEvent.click(screen.getByRole("button",{name:"Answer call"}));
+      const peer=mockPeers.at(-1);
+      act(() => peer.handlers.connect());
+      act(() => peer.handlers.stream(healthy()));
+      const videoEl=screen.getByLabelText("Other participant’s video");
+      setDimensions(videoEl);
+      return callbacks.get(videoEl);
+    };
+    const first=accept("cold");
+    act(() => jest.advanceTimersByTime(22000));
+    expect(screen.getByText("Waiting for the first frame")).toBeVisible();
+    act(() => first());
+    expect(screen.getByText("Call connected.")).toBeVisible();
+    act(() => jest.advanceTimersByTime(6000));
+    expect(screen.getByText("Call connected.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Hang up"}));
+    const second=accept("reverse");
+    act(() => first());
+    expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
+    act(() => second());
+    expect(screen.getByText("Call connected.")).toBeVisible();
+  } finally {
+    jest.useRealTimers();
+    delete HTMLVideoElement.prototype.requestVideoFrameCallback;
+    delete HTMLVideoElement.prototype.cancelVideoFrameCallback;
+  }
+});

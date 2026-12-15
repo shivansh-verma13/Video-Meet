@@ -1,8 +1,98 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import App from "./App";
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+function open(path = "/screening") {
+  return render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+}
+const link = name => screen.getByRole("link", { name });
+const button = name => screen.getByRole("button", { name });
+const heading = name => screen.getByRole("heading", { level: 1, name });
+
+test("walks the six-screen sample without live media or a Notes account", () => {
+  open();
+  expect(heading("The call is only half the work.")).toBeInTheDocument();
+  fireEvent.click(link("Open sample workspace"));
+  expect(heading("Today at Northline")).toBeInTheDocument();
+  fireEvent.click(link("Open meeting room"));
+  expect(heading("Northline design review")).toBeInTheDocument();
+  expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(button("Mic off"));
+  expect(button("Mic on")).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(link("Join meeting"));
+  expect(screen.getByText("Sample connected · Transcript off")).toBeInTheDocument();
+  expect(screen.queryByText(/02:22 · Maya/)).not.toBeInTheDocument();
+  fireEvent.click(button("Preview consent request"));
+  expect(screen.getByText(/Consent request sent/)).toBeInTheDocument();
+  fireEvent.click(link("Leave meeting"));
+  expect(heading("The meeting record.")).toBeInTheDocument();
+  expect(button("Save to Notes")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Fictional approved summary." } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ask Maya to confirm Friday delivery" }));
+  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(link("Save to Notes"));
+  expect(heading("Take the recap with you.")).toBeInTheDocument();
+  expect(button("Confirm save")).toBeDisabled();
+  fireEvent.click(button("Connect Notes"));
+  fireEvent.click(button("Confirm save"));
+  expect(screen.getByText("Saved one sample note.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
+  fireEvent.click(link("Open saved sample note"));
+  expect(within(screen.getByRole("article")).getByText("Fictional approved summary.")).toBeVisible();
+  expect(within(screen.getByRole("article")).getByText("Share the courtyard photo with Maya")).toBeVisible();
+  expect(within(screen.getByRole("article")).queryByText("Ask Maya to confirm Friday delivery")).not.toBeInTheDocument();
+});
+
+test("notes cannot save a draft after changes revoke approval", () => {
+  open("/screening/record");
+  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Edited after approval." } });
+  expect(button("Save to Notes")).toBeDisabled();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "Notes connection" }));
+  expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
+});
+
+test("sample transcript returns to off when revisiting a call", () => {
+  open("/screening/call");
+  fireEvent.click(button("Preview consent request"));
+  fireEvent.click(link("Leave meeting"));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "In meeting" }));
+  expect(screen.getByText("Sample connected · Transcript off")).toBeVisible();
+});
+
+test("meeting brief and its source expand separately and reset when revisiting the room", () => {
+  open("/screening/room");
+  const brief = screen.getByText("Meeting brief");
+  const citation = screen.getByText("Northline kickoff · 08:42");
+  expect(brief.closest("details")).not.toHaveAttribute("open");
+  expect(citation.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(brief);
+  expect(brief.closest("details")).toHaveAttribute("open");
+  expect(citation.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(citation);
+  expect(citation.closest("details")).toHaveAttribute("open");
+  expect(screen.getByText(/Maya Rao · 12 December/)).toBeVisible();
+  fireEvent.click(link("Join meeting"));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "Pre-meeting" }));
+  expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
+});
+
+test("Notes connection offers one return path and cannot overwrite a saved recap", () => {
+  open("/screening/notes");
+  expect(link("Back to recap")).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "Back to recap" })).toHaveLength(1);
+  fireEvent.click(button("Connect Notes"));
+  expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
+  fireEvent.click(link("Back to recap"));
+  fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Original approved recap." } });
+  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(link("Save to Notes"));
+  fireEvent.click(button("Confirm save"));
+  fireEvent.click(link("Back to recap"));
+  fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Different approved recap." } });
+  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(link("Save to Notes"));
+  expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
+  fireEvent.click(link("Open saved sample note"));
+  expect(within(screen.getByRole("article")).getByText("Original approved recap.")).toBeVisible();
 });
