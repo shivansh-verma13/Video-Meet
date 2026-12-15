@@ -17,6 +17,7 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
   const [name, setName] = useState("");
   const [peerConnected, setPeerConnected] = useState(false);
   const [connectionError, setConnectionError] = useState(null);
+  const [answering, setAnswering] = useState(false);
   const [dialing, setDialing] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [remoteStream, setRemoteStream] = useState(null);
@@ -39,6 +40,7 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
     setPeerConnected(false);
     setConnectionError(error);
     setDialing(false);
+    setAnswering(false);
     setCall({});
     setRemoteStream(null);
     setCallAccepted(false);
@@ -122,11 +124,16 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
     startTimeout(active, initiator ? ANSWER_TIMEOUT_MS : MEDIA_TIMEOUT_MS, initiator ? "no-answer" : "no-media");
     peer.on("connect", () => {
       if (current.current !== active) return;
-      clearTimeout(active.timeout);
+      active.transportConnected = true;
+      if (active.remoteVideoPlaying) clearTimeout(active.timeout);
       setPeerConnected(true);
     });
     peer.on("stream", (media) => {
-      if (current.current === active) setRemoteStream(media);
+      if (current.current === active) {
+        if (active.remoteMedia !== media) active.remoteVideoPlaying = false;
+        active.remoteMedia = media;
+        setRemoteStream(media);
+      }
     });
     peer.on("error", () => { if (current.current === active) finish(true, "setup"); });
     peer.on("close", () => { if (current.current === active) finish(true); });
@@ -136,12 +143,15 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
   const answerCall = () => {
     const active = current.current;
     const socket = socketRef.current;
-    if (!active?.signal || active.peer || !socket?.connected || !stream) return;
+    if (!active?.signal || active.peer || !stream) return;
+    if (!socket?.connected) { finish(false, "setup"); return; }
+    setAnswering(true);
     try {
       const peer = createPeer(active, false);
       peer.on("signal", (signal) => {
         if (current.current === active && socket.connected) {
           socket.emit("answercall", { callId: active.callId, signal });
+          setAnswering(false);
           setCallAccepted(true);
         }
       });
@@ -173,6 +183,12 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
       finish(true, "setup");
     }
   };
+  const markRemoteVideoPlaying = (media) => {
+    const active = current.current;
+    if (!media || active?.remoteMedia !== media) return;
+    active.remoteVideoPlaying = true;
+    if (active.transportConnected) clearTimeout(active.timeout);
+  };
   const leaveCall = () => finish(true);
 
   return (
@@ -180,10 +196,12 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
       value={{
         call,
         dialing,
+        answering,
         peerConnected,
         connectionError,
         mediaError,
         remoteStream,
+        markRemoteVideoPlaying,
         callAccepted,
         stream,
         setName,

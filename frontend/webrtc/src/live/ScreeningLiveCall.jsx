@@ -40,13 +40,15 @@ function LiveVideo({ media, muted = false, label, caption, onPlaying }) {
     }
   };
   return <>
-    <figure className="sr-stage sr-live-stage"><video ref={video} autoPlay playsInline muted={muted} onPlaying={onPlaying} aria-label={label} /><figcaption className="sr-stage-chip">{caption}</figcaption></figure>
+    <figure className="sr-stage sr-live-stage"><video ref={video} autoPlay playsInline muted={muted} onPlaying={event => {
+      if (event.currentTarget.videoWidth > 0 && event.currentTarget.videoHeight > 0) onPlaying?.();
+    }} aria-label={label} /><figcaption className="sr-stage-chip">{caption}</figcaption></figure>
     {playBlocked && !muted && <button type="button" className="sr-button sr-secondary" onClick={retry}>Play participant audio and video</button>}
   </>;
 }
 
 function CallControls({ stop }) {
-  const { call, dialing, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
+  const { call, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
   const [id, setId] = useState("");
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
@@ -61,6 +63,7 @@ function CallControls({ stop }) {
   const state = mediaError ? "Can’t access the camera or microphone." : connectionError ? failureMessage :
     peerConnected && remoteStream && playingStream === remoteStream ? "Call connected." :
     callAccepted ? "Call answered. Waiting for the other participant’s media." :
+    answering ? "Answering call. Connecting audio and video…" :
     dialing ? "Calling. Waiting for an answer." : isIncoming ? "Incoming call." :
     !stream ? "Waiting for camera and microphone access." : !me ? "Connecting to the call server." :
     callEnded ? "Call ended. You can call again." : "Ready to call.";
@@ -76,11 +79,12 @@ function CallControls({ stop }) {
     <div className="sr-grid sr-call sr-live-grid">
       <div>
         <LiveVideo media={stream} muted label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
-        {callAccepted && <LiveVideo media={remoteStream} label="Other participant’s video" caption="Other participant" onPlaying={() => { if (remoteStream) setPlayingStream(remoteStream); }} />}
+        {callAccepted && <LiveVideo media={remoteStream} label="Other participant’s video" caption={remoteStream && playingStream === remoteStream ? "Other participant" : "Waiting for participant video"} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
         <div className="sr-controls sr-toolbar" role="group" aria-label="Live call controls">
           <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}>{muted ? "Unmute microphone" : "Mute microphone"}</button>
           <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}>{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
-          {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}>{isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
+          {isIncoming && <button type="button" className="sr-button" disabled={!ready || answering} onClick={answerCall}>{answering ? "Answering…" : "Answer call"}</button>}
+          {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}>{answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
         </div>
       </div>
       <section className="sr-card" aria-label="Connect with another participant">
@@ -88,7 +92,6 @@ function CallControls({ stop }) {
         <label htmlFor="sr-my-call-id">My call ID</label>
         <input id="sr-my-call-id" readOnly value={me} autoComplete="off" onFocus={e => e.currentTarget.select()} />
         <p>Share your call ID with the person you want to reach.</p>
-        {isIncoming && <button type="button" className="sr-button" disabled={!ready} onClick={answerCall}>Answer call</button>}
         <form className="sr-auth-form" onSubmit={e => {
           e.preventDefault();
           if (ready && !isBusy && targetId && targetId !== me) callUser(targetId);
