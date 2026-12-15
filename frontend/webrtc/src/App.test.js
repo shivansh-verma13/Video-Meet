@@ -96,3 +96,25 @@ test("Notes connection offers one return path and cannot overwrite a saved recap
   fireEvent.click(link("Open saved sample note"));
   expect(within(screen.getByRole("article")).getByText("Original approved recap.")).toBeVisible();
 });
+
+
+test("the real account workspace is empty and clearly separate from the sample", () => {
+  const session = { authenticated: true, user: { id: "fixture", username: "fictional-tester" } };
+  render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App productMode authClient={{ initialSession: session }} /></MemoryRouter>);
+  fireEvent.click(link("Open my workspace"));
+  expect(heading("My workspace")).toBeVisible();
+  expect(screen.getByText("fictional-tester")).toBeVisible();
+  expect(screen.getByText("No meetings yet.")).toBeVisible();
+  expect(screen.getByText("No follow-ups yet.")).toBeVisible();
+  expect(screen.getByText(/Live calls aren’t enabled/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Today at Northline")).not.toBeInTheDocument();
+  fireEvent.click(link("Explore the fictional sample"));
+  expect(heading("Today at Northline")).toBeVisible();
+});
+
+test("a signed-out session cannot enter the account workspace", () => {
+  render(<MemoryRouter initialEntries={["/screening/my-workspace"]}><App productMode authClient={{ initialSession: { authenticated: false } }} /></MemoryRouter>);
+  expect(heading("Sign in to VideoMeet")).toBeVisible();
+  expect(screen.queryByText("No meetings yet.")).not.toBeInTheDocument();
+});
