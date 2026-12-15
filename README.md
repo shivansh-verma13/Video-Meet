@@ -23,4 +23,4 @@ VITE_PUBLIC_PORTFOLIO=true npm run build:vite -- --base=./ --outDir=portfolio-di
 touch portfolio-dist/.nojekyll
 ```
 
-Copy the resulting files into repository `docs/` without removing unrelated documentation. The build uses hash routes so deep links work on GitHub Pages without server rewrites. Leave the standalone public URL settings unset unless a separate, verified HTTPS service is available for public access. Never configure them with a private staging address, an invite link, or credentials.
+GitHub Actions runs this build from `master` and deploys the generated artifact to GitHub Pages. Pull requests run the build and tests without deploying. The build uses hash routes so deep links work on GitHub Pages without server rewrites. Leave the standalone public URL settings unset unless a separate, verified HTTPS service is available for public access. Never configure them with a private staging address, an invite link, or credentials.
