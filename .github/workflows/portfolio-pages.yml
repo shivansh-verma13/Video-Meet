@@ -35,7 +35,7 @@ jobs:
         env:
           VITE_PUBLIC_PORTFOLIO: 'true'
           VITE_PORTFOLIO_LIVE_URL: ''
-          VITE_PORTFOLIO_SIGNIN_URL: ''
+          VITE_PORTFOLIO_SIGNIN_URL: 'https://videomeet-portfolio-accounts.onrender.com/screening/sign-in'
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
         with:
