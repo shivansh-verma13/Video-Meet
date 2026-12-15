@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { observeVideoFrame } from "./observeVideoFrame";
 import { base } from "../screening/fixtures";
 import { validSignalingOrigin } from "./live-config";
+import { preparePublicRelay } from "./preparePublicRelay";
 import { LiveCallContext, LiveCallProvider } from "./LiveCallProvider";
 
 function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, camOff = false }) {
@@ -120,15 +121,59 @@ function CallControls({ stop }) {
   </>;
 }
 
-export default function ScreeningLiveCall({ signalingUrl }) {
-  const [setup, setSetup] = useState(false);
+export default function ScreeningLiveCall({ signalingUrl, relayMode }) {
+  const metered = relayMode === "public-pilot" || relayMode === "invite-beta";
+  const [lease, setLease] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const request = useRef(null);
   const heading = useRef(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    return () => { request.current?.abort(); request.current = null; };
+  }, []);
+  useEffect(() => {
+    if (!metered || !lease) return;
+    const start = setTimeout(() => { if (Date.now() < lease.expiresAt) setReady(true); }, Math.max(0, lease.readyAt - Date.now()));
+    const stop = setTimeout(() => {
+      setReady(false); setLease(null); setFailure("Live setup expired. Start again when you’re ready.");
+    }, Math.max(0, lease.expiresAt - Date.now()));
+    return () => { clearTimeout(start); clearTimeout(stop); };
+  }, [lease, metered]);
+  function stop() {
+    request.current?.abort(); request.current = null;
+    setReady(false); setBusy(false); setLease(null); setFailure("");
+  }
+  async function start() {
+    if (request.current || lease || ready) return;
+    setFailure("");
+    if (!metered) { setReady(true); return; }
+    const controller = new AbortController();
+    request.current = controller; setBusy(true);
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const next = await preparePublicRelay(fetch, controller.signal);
+      if (!controller.signal.aborted && request.current === controller) setLease(next);
+    } catch (error) {
+      if (request.current === controller) setFailure(
+        ["pilot_at_capacity", "pilot_data_limit", "wait_for_relay_refresh"].includes(error?.message)
+          ? "The limited call pilot is full or has reached its allowance. Try again later."
+          : "Live setup is unavailable. You can still open the sample."
+      );
+    } finally {
+      clearTimeout(timeout);
+      if (request.current === controller) { request.current = null; setBusy(false); }
+    }
+  }
   if (!validSignalingOrigin(signalingUrl)) return null;
+  const active = ready && (!metered || (lease && Date.now() < lease.expiresAt));
   return <>
-    <header className="sr-heading"><p className="sr-kicker">VideoMeet / Private call</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
-    {setup ? <LiveCallProvider signalingUrl={signalingUrl}><CallControls stop={() => setSetup(false)} /></LiveCallProvider>
-      : <><p className="sr-live-status">Your camera and microphone are off until you start setup.</p><button type="button" className="sr-button" onClick={() => setSetup(true)}>Start camera and microphone</button></>}
+    <header className="sr-heading"><p className="sr-kicker">VideoMeet / {relayMode === "public-pilot" ? "Limited pilot" : "Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
+    {active ? <LiveCallProvider signalingUrl={signalingUrl} rtcConfig={lease?.rtc}><CallControls stop={stop} /></LiveCallProvider>
+      : <><p className="sr-live-status" role="status">{failure || (lease ? "Waiting for the call connection. Your camera and microphone are still off." : busy ? "Checking call availability. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup.")}</p>
+        {busy || lease ? <button type="button" className="sr-button sr-secondary" onClick={stop}>Cancel live setup</button>
+          : <button type="button" className="sr-button" onClick={start}>{metered ? "Start live setup" : "Start camera and microphone"}</button>}</>}
     <p className="sr-auth-sample"><Link to={base + "/room"}>Open the fictional sample instead</Link></p>
   </>;
 }
