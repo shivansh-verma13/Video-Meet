@@ -103,6 +103,7 @@ test("the real account workspace is empty and clearly separate from the sample",
   render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App productMode authClient={{ initialSession: session }} /></MemoryRouter>);
   fireEvent.click(link("Open my workspace"));
   expect(heading("My workspace")).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
   expect(screen.getByText("fictional-tester")).toBeVisible();
   expect(screen.getByText("No meetings yet.")).toBeVisible();
   expect(screen.getByText("No follow-ups yet.")).toBeVisible();
@@ -111,6 +112,7 @@ test("the real account workspace is empty and clearly separate from the sample",
   expect(screen.queryByText("Today at Northline")).not.toBeInTheDocument();
   fireEvent.click(link("Explore the fictional sample"));
   expect(heading("Today at Northline")).toBeVisible();
+  expect(screen.getByRole("navigation", { name: "Sample screens" })).toBeVisible();
 });
 
 test("a signed-out session cannot enter the account workspace", () => {
