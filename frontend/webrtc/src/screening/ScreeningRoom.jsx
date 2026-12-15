@@ -45,6 +45,19 @@ function Landing({ portfolio }) {
     <div className="sr-actions"><ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink><ButtonLink to={base + "/workspace"} secondary>Open sample workspace</ButtonLink></div></div><Stage context="landing" /></div>
     <div className="sr-steps"><div><h3>Prepare</h3><p>See what needs a decision.</p></div><div><h3>Meet</h3><p>Join with a mic and camera check.</p></div><div><h3>Follow through</h3><p>Review the recap and decide what to save.</p></div></div></>;
 }
+function AccountWorkspace({ username, liveAvailable }) {
+  return <><Header eyebrow="VideoMeet / Account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
+    <div className="sr-grid sr-workspace">
+      <section className="sr-section"><h2>Meetings</h2><p>No meetings yet.</p>
+        {liveAvailable ? <ButtonLink to={base + "/live"}>Join a live call</ButtonLink> : <p>Live calls aren’t enabled in this release.</p>}
+      </section>
+      <section className="sr-section"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
+    </div>
+    <div className="sr-actions"><ButtonLink to={base + "/sign-in"} secondary>Account settings</ButtonLink>
+      <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink></div>
+  </>;
+}
+
 function Workspace() {
   return <><Header eyebrow="Monday, 14 December" title="Today at Northline" /><div className="sr-grid sr-workspace">
     <section className="sr-section"><h2>Next on the calendar</h2><Stage context="workspace" /><ButtonLink to={base + "/room"}>Open meeting room</ButtonLink></section>
@@ -193,6 +206,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
+  const accountWorkspace = productMode && !client.preview && !portfolio;
   const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
   const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
   const liveRoom = auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> :
@@ -224,18 +238,20 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const approve = () => { if (draft.trim()) setApproval({ proposalId: "northline-screening-fixture-v1", title: "Northline design review", body: draft.trim(), sources: [{ meetingId: recordSource.meetingId, segmentId: recordSource.segmentId }], tasks: decisions.filter(x => selected.includes(x.id)) }); };
   const save = () => { if (connected && approval) setSaved(current => current ?? approval); };
   const current = location.pathname.replace(/\/$/, "");
+  const isAccountPage = accountWorkspace && ["/my-workspace", "/sign-in", "/sign-up"].some(route => current === base + route);
   const isLiveRoom = liveAvailable && current === base + "/live";
   return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
-    {!isLiveRoom && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    {!isLiveRoom && !isAccountPage && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
+    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + (accountWorkspace ? "/my-workspace" : "/workspace")}>{accountWorkspace && auth.session?.authenticated ? "My workspace" : "Open workspace"}</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<Landing portfolio={portfolio} />} />
-        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} />} />
-        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
+        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} />} />
+        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
@@ -244,6 +260,6 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="*" element={<Navigate to={base} replace />} />
       </Routes>
     </main>
-    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : productMode ? "Screening Room sample · fictional meeting and recap" : portfolio ? "Portfolio demo · fictional meeting · no recording, AI requests, or account writes" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
+    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : isAccountPage ? "VideoMeet account pilot" : productMode ? "Screening Room sample · fictional meeting and recap" : portfolio ? "Portfolio demo · fictional meeting · no recording, AI requests, or account writes" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
   </div>;
 }

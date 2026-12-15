@@ -64,7 +64,7 @@ export function useVideoMeetSession(client) {
   return { session, busy, error, accountDeleted, deleteAccount: credentials => run("deleteAccount", credentials), login: credentials => run("login", credentials), signup: credentials => run("signup", credentials), logout: () => run("logout") };
 }
 
-export default function VideoMeetSignIn({ auth, preview, signup = false, fromNotesExport = false, signupEnabled = true, accountDeletionEnabled = false }) {
+export default function VideoMeetSignIn({ auth, preview, signup = false, fromNotesExport = false, signupEnabled = true, accountDeletionEnabled = false, workspaceAvailable = false }) {
   const allowSignup = signupEnabled === true;
   const title = signup ? "Create a VideoMeet account" : "Sign in to VideoMeet";
   const signedIn = Boolean(auth.session?.authenticated);
@@ -85,6 +85,7 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
     {auth.accountDeleted && <p role="status">Your VideoMeet account was deleted. Your Notes account was not changed.</p>}
     {auth.session?.authenticated
       ? <div><p role="status">Signed in {preview ? "to the sample " : "to "}VideoMeet as <strong>{auth.session.user.username}</strong>.</p>
+        {workspaceAvailable && <p className="sr-auth-sample"><Link to={base + "/my-workspace"}>Open my workspace</Link></p>}
         <button type="button" className="sr-button sr-secondary" disabled={Boolean(auth.busy)} onClick={auth.logout}>{auth.busy === "logout" ? "Signing out…" : "Sign out of VideoMeet"}</button>
         {!preview && accountDeletionEnabled === true && <details className="sr-brief">
           <summary>Delete VideoMeet account</summary>
