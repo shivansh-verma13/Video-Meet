@@ -85,6 +85,7 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
     {auth.accountDeleted && <p role="status">Your VideoMeet account was deleted. Your Notes account was not changed.</p>}
     {auth.session?.authenticated
       ? <div><p role="status">Signed in {preview ? "to the sample " : "to "}VideoMeet as <strong>{auth.session.user.username}</strong>.</p>
+        {!preview && <p className="sr-auth-sample"><Link to={base + "/my-workspace"}>Open my workspace</Link></p>}
         <button type="button" className="sr-button sr-secondary" disabled={Boolean(auth.busy)} onClick={auth.logout}>{auth.busy === "logout" ? "Signing out…" : "Sign out of VideoMeet"}</button>
         {!preview && accountDeletionEnabled === true && <details className="sr-brief">
           <summary>Delete VideoMeet account</summary>
