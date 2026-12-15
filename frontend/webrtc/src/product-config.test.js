@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App.jsx";
 import { loadVideoMeetConfig } from "./product-config.js";
@@ -57,4 +57,66 @@ test("product Notes view cannot simulate a successful write", () => {
   render(<MemoryRouter initialEntries={["/screening/notes"]}><App productMode /></MemoryRouter>);
   expect(screen.getByText(/Saving to Notes isn’t available/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /Connect Notes|Confirm save/ })).not.toBeInTheDocument();
+});
+
+test("auth-only product keeps real sign-in and never mounts live capture", async () => {
+  const identity={authenticated:true,user:{id:"fictional-id",username:"fictional"}};
+  const fetchImpl=jest.fn()
+    .mockResolvedValueOnce(json({mode:"product",callMode:"off",signupEnabled:false,accountDeletionEnabled:false}))
+    .mockResolvedValueOnce(json({authenticated:false}))
+    .mockResolvedValueOnce(json(identity));
+  const props=await loadVideoMeetConfig({origin,fetchImpl});
+  expect(props.liveCallConfig.signalingUrl).toBeNull();
+  const capture=jest.fn();
+  const prior=Object.getOwnPropertyDescriptor(navigator,"mediaDevices");
+  Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:capture},configurable:true});
+  try {
+    render(<MemoryRouter initialEntries={["/screening/live"]}><App {...props}/></MemoryRouter>);
+    await screen.findByRole("heading",{name:"The call is only half the work."});
+    expect(screen.queryByRole("link",{name:"Join a live call"})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link",{name:"Sign in"}));
+    await waitFor(() => expect(screen.getByRole("button",{name:"Sign in to VideoMeet"})).toBeEnabled());
+    expect(screen.queryByRole("link",{name:"Create a VideoMeet account"})).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Username"),{target:{value:"fictional"}});
+    fireEvent.change(screen.getByLabelText("Password"),{target:{value:"fictional-demo"}});
+    fireEvent.click(screen.getByRole("button",{name:"Sign in to VideoMeet"}));
+    expect(await screen.findByText("fictional")).toBeVisible();
+    expect(screen.getByText(/Notes has its own sign-in/)).toBeVisible();
+    expect(screen.queryByText("Delete VideoMeet account")).not.toBeInTheDocument();
+    expect(fetchImpl.mock.calls.map(([path])=>path)).toEqual(["/videomeet/config","/auth/session","/auth/login"]);
+    expect(capture).not.toHaveBeenCalled();
+  } finally {
+    if(prior)Object.defineProperty(navigator,"mediaDevices",prior);else delete navigator.mediaDevices;
+  }
+});
+
+test("advertised deletion requires exact password payload, and failure does not sign out", async () => {
+  const fetchImpl=jest.fn()
+    .mockResolvedValueOnce(json({mode:"product",callMode:"off",signupEnabled:true,accountDeletionEnabled:true}))
+    .mockResolvedValueOnce(json({authenticated:true,user:{id:"fictional-id",username:"fictional"}}))
+    .mockResolvedValueOnce(json({},401))
+    .mockResolvedValueOnce({ok:true,status:204});
+  const props=await loadVideoMeetConfig({origin,fetchImpl});
+  render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App {...props}/></MemoryRouter>);
+  fireEvent.click(await screen.findByText("Delete VideoMeet account",{exact:true}));
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+  const confirmation=screen.getByLabelText("Confirm with your VideoMeet password");
+  const submit=screen.getByRole("button",{name:"Permanently delete my VideoMeet account"});
+  fireEvent.change(confirmation,{target:{value:"fictional-wrong"}});
+  fireEvent.click(submit);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm account deletion");
+  expect(screen.getByText("fictional")).toBeVisible();
+  expect(confirmation).toHaveValue("");
+  fireEvent.change(confirmation,{target:{value:"fictional-confirmation"}});
+  fireEvent.click(submit);
+  expect(await screen.findByText("Your VideoMeet account was deleted. Your Notes account was not changed.")).toBeVisible();
+  expect(screen.queryByText("Delete VideoMeet account",{exact:true})).not.toBeInTheDocument();
+  expect(fetchImpl).toHaveBeenLastCalledWith("/auth/delete-account",expect.objectContaining({method:"POST",credentials:"include",redirect:"error",body:'{"password":"fictional-confirmation"}'}));
+});
+
+test("static portfolio sign-in never renders a password field, even if passed product flags", () => {
+  render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App portfolio={{}} productMode signupEnabled accountDeletionEnabled/></MemoryRouter>);
+  expect(screen.getByText(/Public sign-in isn’t available/)).toBeVisible();
+  expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  expect(screen.getByRole("link",{name:"Try a sample meeting"})).toBeVisible();
 });

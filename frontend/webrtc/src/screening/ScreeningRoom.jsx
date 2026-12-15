@@ -189,7 +189,7 @@ function PortfolioAccess({ kind, portfolio }) {
   </>;
 }
 
-export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio } = {}) {
+export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio, signupEnabled, accountDeletionEnabled = false } = {}) {
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
@@ -232,8 +232,8 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<Landing portfolio={portfolio} />} />
-        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} />} />
-        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
+        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} />} />
+        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
         <Route path="room" element={<Room controls={controls} />} />

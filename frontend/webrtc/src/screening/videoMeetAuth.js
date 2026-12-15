@@ -20,7 +20,7 @@ export function createVideoMeetAuth({ apiBase = "", fetchImpl = (...args) => win
   const base = apiBase.replace(/\/$/, "");
   async function request(path, method, body, signal) {
     const result = await fetchImpl(base + "/auth/" + path, {
-      method, credentials: "include", cache: "no-store", signal,
+      method, credentials: "include", cache: "no-store", signal, ...(path === "delete-account" && { redirect: "error" }),
       ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
     if (!result.ok) {
@@ -30,8 +30,8 @@ export function createVideoMeetAuth({ apiBase = "", fetchImpl = (...args) => win
         : "AUTH_FAILED";
       throw new VideoMeetAuthError(code);
     }
-    if (path === "logout") {
-      if (result.status !== 204) throw new Error("Invalid sign-out response");
+    if (path === "logout" || path === "delete-account") {
+      if (result.status !== 204) throw new Error("Expected an empty account action response");
       return;
     }
     const session = validSession(await result.json());
@@ -44,6 +44,7 @@ export function createVideoMeetAuth({ apiBase = "", fetchImpl = (...args) => win
     signup: (credentials, signal) => request("signup", "POST", credentials, signal),
     login: (credentials, signal) => request("login", "POST", credentials, signal),
     logout: signal => request("logout", "POST", undefined, signal),
+    deleteAccount: ({password}, signal) => request("delete-account", "POST", {password}, signal),
   };
 }
 
