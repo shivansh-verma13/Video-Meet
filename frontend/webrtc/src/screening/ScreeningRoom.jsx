@@ -177,14 +177,14 @@ function PortfolioAccess({ kind, portfolio }) {
   const live = kind === "live";
   const url = live ? portfolio.liveUrl : portfolio.signInUrl;
   return <>
-    <Header eyebrow="VideoMeet / Portfolio" title={live ? "Live call access" : "Sign in to VideoMeet"}>
-      <p>{url ? "Real calling is separate from the sample and may be limited by availability." :
+    <Header eyebrow="VideoMeet / Portfolio" title={live ? "Live call access" : "Create an account or sign in"}>
+      <p>{url ? (live ? "Real calling is separate from the sample and may be limited by availability." : "Continue to the separate VideoMeet account site. The sample still works without signing in, and signing in does not enable live calls from this demo.") :
         live ? "Live calls aren’t available from this demo. You can still explore the full sample meeting without signing in." :
         "Public sign-in isn’t available from this demo. You can explore the full sample meeting without an account."}</p>
     </Header>
     <div className="sr-actions">
       <ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink>
-      {url && <a href={url} className="sr-button sr-secondary" rel="noreferrer">{live ? "Open live access" : "Continue to sign in"}</a>}
+      {url && <a href={url} className="sr-button sr-secondary" rel="noreferrer">{live ? "Open live access" : "Continue to VideoMeet accounts"}</a>}
     </div>
   </>;
 }
@@ -228,7 +228,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
     {!isLiveRoom && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio || liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<Landing portfolio={portfolio} />} />
