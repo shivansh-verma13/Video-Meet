@@ -40,8 +40,8 @@ function Controls({ mic, camera, setMic, setCamera, active }) {
     {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
   </div>;
 }
-function Landing() {
-  return <><div className="sr-grid sr-landing"><div><Header eyebrow="Video meetings for client work" title="The call is only half the work."><p>Arrive with a brief. Leave with decisions you can check and follow-ups you can share.</p></Header>
+function Landing({ portfolio }) {
+  return <><div className="sr-grid sr-landing"><div><Header eyebrow={portfolio ? "Portfolio demo · no sign-in needed" : "Video meetings for client work"} title="The call is only half the work."><p>Arrive with a brief. Leave with decisions you can check and follow-ups you can share.</p>{portfolio && <p>Explore a fictional meeting with simulated camera, recap, and Notes actions.</p>}</Header>
     <div className="sr-actions"><ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink><ButtonLink to={base + "/workspace"} secondary>Open sample workspace</ButtonLink></div></div><Stage context="landing" /></div>
     <div className="sr-steps"><div><h3>Prepare</h3><p>See what needs a decision.</p></div><div><h3>Meet</h3><p>Join with a mic and camera check.</p></div><div><h3>Follow through</h3><p>Review the recap and decide what to save.</p></div></div></>;
 }
@@ -173,7 +173,23 @@ function NotesUnavailable() {
   </Header><ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink></>;
 }
 
-export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig } = {}) {
+function PortfolioAccess({ kind, portfolio }) {
+  const live = kind === "live";
+  const url = live ? portfolio.liveUrl : portfolio.signInUrl;
+  return <>
+    <Header eyebrow="VideoMeet / Portfolio" title={live ? "Live call access" : "Sign in to VideoMeet"}>
+      <p>{url ? "Real calling is separate from the sample and may be limited by availability." :
+        live ? "Live calls aren’t available from this demo. You can still explore the full sample meeting without signing in." :
+        "Public sign-in isn’t available from this demo. You can explore the full sample meeting without an account."}</p>
+    </Header>
+    <div className="sr-actions">
+      <ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink>
+      {url && <a href={url} className="sr-button sr-secondary" rel="noreferrer">{live ? "Open live access" : "Continue to sign in"}</a>}
+    </div>
+  </>;
+}
+
+export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio } = {}) {
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
@@ -212,13 +228,13 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
     {!isLiveRoom && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{liveAvailable && !isLiveRoom && <Link to={base + "/live"}>Join a live call</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio || liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
-        <Route index element={<Landing />} />
-        <Route path="sign-in" element={<VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} />} />
-        <Route path="sign-up" element={<VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
-        {liveAvailable && <Route path="live" element={liveRoom} />}
+        <Route index element={<Landing portfolio={portfolio} />} />
+        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} />} />
+        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
+        {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
@@ -228,6 +244,6 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="*" element={<Navigate to={base} replace />} />
       </Routes>
     </main>
-    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : productMode ? "Screening Room sample · fictional meeting and recap" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
+    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : productMode ? "Screening Room sample · fictional meeting and recap" : portfolio ? "Portfolio demo · fictional meeting · no recording, AI requests, or account writes" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
   </div>;
 }

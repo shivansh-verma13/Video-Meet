@@ -1,8 +1,23 @@
+import { publicEntryLink } from "./src/portfolio.js";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: "videomeet-portfolio-config",
+    transformIndexHtml() {
+      if (process.env.VITE_PUBLIC_PORTFOLIO !== "true") return [];
+      const tags = [{tag:"meta",attrs:{name:"videomeet-portfolio",content:"true"}}];
+      for (const [name, value] of [
+        ["videomeet-public-live",process.env.VITE_PORTFOLIO_LIVE_URL],
+        ["videomeet-public-signin",process.env.VITE_PORTFOLIO_SIGNIN_URL],
+      ]) {
+        const href=publicEntryLink(value);
+        if(href) tags.push({tag:"meta",attrs:{name,content:href}});
+      }
+      return tags;
+    },
+  }],
   build: {
     // Keep the CRA build and offline-export input unchanged during validation.
     outDir: "vite-build",

@@ -2,18 +2,25 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
-import { BrowserRouter, MemoryRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter, MemoryRouter } from "react-router-dom";
+import { publicEntryLink } from "./portfolio.js";
 import { loadVideoMeetConfig } from "./product-config.js";
 
 const offlinePreview = Boolean(document.querySelector('meta[name="screening-offline-preview"]'));
-const Router = offlinePreview ? MemoryRouter : BrowserRouter;
+const meta = name => document.querySelector('meta[name="' + name + '"]')?.content;
+const publicPortfolio = meta("videomeet-portfolio") === "true";
+const portfolio = publicPortfolio ? {
+  liveUrl: publicEntryLink(meta("videomeet-public-live")),
+  signInUrl: publicEntryLink(meta("videomeet-public-signin")),
+} : undefined;
+const Router = publicPortfolio ? HashRouter : offlinePreview ? MemoryRouter : BrowserRouter;
 const initialEntries = offlinePreview ? ["/screening"] : undefined;
 
 function VideoMeetEntry() {
-  const [appProps, setAppProps] = useState(offlinePreview ? {} : null);
+  const [appProps, setAppProps] = useState(offlinePreview || publicPortfolio ? { portfolio } : null);
 
   useEffect(() => {
-    if (offlinePreview) return undefined;
+    if (offlinePreview || publicPortfolio) return undefined;
     const controller = new AbortController();
     const deadline = window.setTimeout(() => {
       controller.abort();
