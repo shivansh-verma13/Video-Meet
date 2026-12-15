@@ -208,10 +208,11 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const approve = () => { if (draft.trim()) setApproval({ proposalId: "northline-screening-fixture-v1", title: "Northline design review", body: draft.trim(), sources: [{ meetingId: recordSource.meetingId, segmentId: recordSource.segmentId }], tasks: decisions.filter(x => selected.includes(x.id)) }); };
   const save = () => { if (connected && approval) setSaved(current => current ?? approval); };
   const current = location.pathname.replace(/\/$/, "");
-  return <div className="sr-shell" ref={layout}>
+  const isLiveRoom = liveAvailable && current === base + "/live";
+  return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
-    <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{liveAvailable && <Link to={base + "/live"}>Join a live call</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    {!isLiveRoom && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
+    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{liveAvailable && !isLiveRoom && <Link to={base + "/live"}>Join a live call</Link>}<Link to={base + "/workspace"}>Open workspace</Link><Link to={base + "/sign-in"}>{auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<Landing />} />

@@ -1,0 +1,26 @@
+import { observeVideoFrame } from "./observeVideoFrame";
+test("waits for a frame on an unmuted live track; ignores stale or duplicate callbacks", () => {
+  const video = document.createElement("video");
+  const track = { readyState: "live", muted: true };
+  const stream = { getVideoTracks: () => [track] };
+  let next;
+  video.srcObject = stream;
+  Object.defineProperties(video, { videoWidth: { value: 480 }, videoHeight: { value: 640 } });
+  video.requestVideoFrameCallback = jest.fn(cb => { next = cb; return 42; });
+  video.cancelVideoFrameCallback = jest.fn();
+  const ready = jest.fn();
+  const cleanup = observeVideoFrame(video, stream, ready);
+  next();
+  expect(ready).not.toHaveBeenCalled();
+  track.muted = false;
+  const cb = next;
+  cb(); cb();
+  expect(ready).toHaveBeenCalledTimes(1);
+  cleanup();
+  expect(video.cancelVideoFrameCallback).toHaveBeenCalledWith(42);
+  const stale = jest.fn();
+  observeVideoFrame(video, stream, stale);
+  video.srcObject = null;
+  next();
+  expect(stale).not.toHaveBeenCalled();
+});
