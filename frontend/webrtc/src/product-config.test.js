@@ -33,7 +33,7 @@ test("product routes require same-origin VideoMeet signup before camera setup an
     .mockResolvedValueOnce(json({ authenticated: false }))
     .mockResolvedValueOnce(json({ authenticated: true, user: { id: "opaque", username: "example-user" } }, 201));
   const props = await loadVideoMeetConfig({ origin, fetchImpl });
-  expect(props.liveCallConfig).toEqual({ signalingUrl: origin });
+  expect(props.liveCallConfig).toEqual({ signalingUrl: null });
   expect(props.exportClient).toBeUndefined();
   expect(fetchImpl).toHaveBeenCalledWith("/videomeet/config", expect.objectContaining({
     credentials: "same-origin", cache: "no-store", redirect: "error",
@@ -119,4 +119,17 @@ test("static portfolio sign-in never renders a password field, even if passed pr
   expect(screen.getByText(/Public sign-in isn’t available/)).toBeVisible();
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   expect(screen.getByRole("link",{name:"Try a sample meeting"})).toBeVisible();
+});
+
+test("real calls require matching enabled call and relay modes without changing account gates", async () => {
+  const origin = "https://video.example.test";
+  for (const callMode of ["public-pilot", "invite-beta"]) {
+    const base = {mode:"product", callMode, signupEnabled:true, accountDeletionEnabled:true};
+    const ok = await loadVideoMeetConfig({origin, fetchImpl:async()=>json({...base,relayMode:callMode})});
+    const denied = await loadVideoMeetConfig({origin, fetchImpl:async()=>json({...base,relayMode:"off"})});
+    expect(ok.liveCallConfig).toEqual({signalingUrl:origin,relayMode:callMode});
+    expect(denied.liveCallConfig).toEqual({signalingUrl:null});
+    expect(denied.signupEnabled).toBe(true);
+    expect(denied.accountDeletionEnabled).toBe(true);
+  }
 });
