@@ -75,6 +75,11 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
     <header className="sr-heading"><h1 id="sr-auth-title" tabIndex={-1}>{signedIn ? "VideoMeet account" : title}</h1>
       <p>Notes has its own sign-in. Connecting Notes is optional and only needed to save a recap there.</p></header>
     {preview && !signedIn && <p className="sr-auth-demo">Fictional preview. {signup ? <>Use a made-up username and <code>{previewSignupPassword}</code>. The sample account lasts until you reload.</> : <>Use <code>sample-guest</code> and <code>demo-only</code>, or sign in to the sample account you just created.</>} Never enter a real password here.</p>}
+    {!preview && signup && allowSignup && !signedIn && <aside className="sr-auth-demo" aria-label="About this account pilot">
+      <p><strong>Limited account pilot.</strong> Signups are capped. Live calls and password reset aren’t available in this release.</p>
+      <p>VideoMeet stores your username, a password hash, and information needed to keep you signed in. Don’t put personal information in your username or reuse a password from another site.</p>
+      {accountDeletionEnabled === true && <p>You can delete your VideoMeet account from account settings.</p>}
+    </aside>}
     {auth.busy === "session" && <p role="status">Checking your VideoMeet session…</p>}
     {showError && <p role="alert">{auth.error.message}</p>}
     {auth.accountDeleted && <p role="status">Your VideoMeet account was deleted. Your Notes account was not changed.</p>}
