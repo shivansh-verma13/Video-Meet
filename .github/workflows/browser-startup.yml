@@ -26,4 +26,5 @@ jobs:
           VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_VIDEOMEET_NETLIFY_AUTH=true npm run build:vite -- --outDir vite-build-auth
           VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_PORTFOLIO_SIGNIN_URL=https://videomeet-portfolio-accounts.onrender.com/screening/sign-in npm run build:vite -- --outDir vite-build-fallback
           VITE_PUBLIC_PORTFOLIO=true npm run build:vite -- --base=./ --outDir vite-build-pages
+          npm run build:vite -- --outDir vite-build-direct
       - run: node scripts/browser-startup-smoke.mjs
