@@ -210,7 +210,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
   const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
   const liveRoom = auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> :
-    signedIn ? <Suspense fallback={<p role="status">Opening live call…</p>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense> :
+    signedIn ? <Suspense fallback={<p role="status">Opening live call…</p>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} relayMode={liveCallConfig.relayMode} workspaceAvailable={accountWorkspace} /></Suspense> :
       <><Header eyebrow="VideoMeet / Live call" title="Sign in to join a live call">
         <p>Use a VideoMeet account. You don’t need a Notes account to call.</p>
       </Header><div className="sr-actions"><ButtonLink to={base + "/sign-in"}>Sign in to VideoMeet</ButtonLink>
@@ -243,7 +243,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
     {!isLiveRoom && !isAccountPage && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + (accountWorkspace ? "/my-workspace" : "/workspace")}>{accountWorkspace && auth.session?.authenticated ? "My workspace" : "Open workspace"}</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable && liveCallConfig?.relayMode !== "public-pilot") && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + (accountWorkspace ? "/my-workspace" : "/workspace")}>{accountWorkspace && auth.session?.authenticated ? "My workspace" : "Open workspace"}</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<Landing portfolio={portfolio} />} />
