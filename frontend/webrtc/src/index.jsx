@@ -54,9 +54,11 @@ function VideoMeetEntry() {
     <button type="button" onClick={() => { setAppProps({ portfolio }); navigate("/screening/room", { replace: true }); }}>Open sample</button>
   </main>;
   if (!appProps) return <p role="status">{netlifyAuth ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</p>;
-  return <Router initialEntries={initialEntries}><App {...appProps} /></Router>;
+  return <App {...appProps} />;
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode><VideoMeetEntry /></React.StrictMode>
+  <React.StrictMode>
+    <Router initialEntries={initialEntries}><VideoMeetEntry /></Router>
+  </React.StrictMode>
 );
