@@ -13,7 +13,8 @@ const portfolio = publicPortfolio ? {
   liveUrl: publicEntryLink(meta("videomeet-public-live")),
   signInUrl: publicEntryLink(meta("videomeet-public-signin")),
 } : undefined;
-const Router = publicPortfolio ? HashRouter : offlinePreview ? MemoryRouter : BrowserRouter;
+const portfolioBrowserRouting = publicPortfolio && meta("videomeet-portfolio-browser-router") === "true";
+const Router = publicPortfolio && !portfolioBrowserRouting ? HashRouter : offlinePreview ? MemoryRouter : BrowserRouter;
 const initialEntries = offlinePreview ? ["/screening"] : undefined;
 
 function VideoMeetEntry() {

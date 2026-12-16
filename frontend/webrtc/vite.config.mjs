@@ -8,6 +8,9 @@ export default defineConfig({
     transformIndexHtml() {
       if (process.env.VITE_PUBLIC_PORTFOLIO !== "true") return [];
       const tags = [{tag:"meta",attrs:{name:"videomeet-portfolio",content:"true"}}];
+      if (process.env.VITE_PORTFOLIO_BROWSER_ROUTING === "true") {
+        tags.push({tag:"meta",attrs:{name:"videomeet-portfolio-browser-router",content:"true"}});
+      }
       for (const [name, value] of [
         ["videomeet-public-live",process.env.VITE_PORTFOLIO_LIVE_URL],
         ["videomeet-public-signin",process.env.VITE_PORTFOLIO_SIGNIN_URL],
