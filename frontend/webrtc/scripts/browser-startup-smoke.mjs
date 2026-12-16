@@ -66,6 +66,12 @@ try {
     await page.getByLabel(/username/i).waitFor();
     assert.ok(requests() > 0);
   });
+  const render = "https://videomeet-portfolio-accounts.onrender.com";
+  await check({ directory: "vite-build-direct", origin: render, url: render + "/screening/sign-in",
+    config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page, requests) => {
+    await page.getByLabel(/username/i).waitFor();
+    assert.ok(requests() > 0);
+  });
   await check({ directory: "vite-build-fallback", origin: netlify, url: netlify + "/" },
     async (page, requests) => {
       await page.getByRole("heading", { name: /the call is only half the work/i }).waitFor();
@@ -78,7 +84,7 @@ try {
       assert.match(page.url(), /#\/screening\/room$/);
       assert.equal(requests(), 0);
     });
-  console.log("Browser startup passed: account retry/sample, account form, Netlify fallback, GitHub Pages.");
+  console.log("Browser startup passed: account retry/sample, account forms (Netlify and direct), Netlify fallback, GitHub Pages.");
 } finally {
   await browser.close();
 }
