@@ -1,9 +1,4 @@
 export const base = "/screening";
-export const screens = [
-  { key: "", label: "Landing" }, { key: "/workspace", label: "Dashboard" },
-  { key: "/room", label: "Pre-meeting" }, { key: "/call", label: "In meeting" },
-  { key: "/record", label: "Post-meeting" }, { key: "/notes", label: "Notes connection" },
-];
 export const source = {
   meetingId: "fictional-northline-previous", segmentId: "image-522",
   timestamp: "08:42", meeting: "Northline kickoff", speaker: "Maya Rao",

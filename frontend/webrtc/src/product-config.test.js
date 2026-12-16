@@ -23,7 +23,7 @@ test("offline or unconfigured builds leave all real clients off", async () => {
 
 test("the actual home route leads to the sample without contacting legacy calling services", () => {
   render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
-  expect(screen.getByRole("heading", { name: "The call is only half the work." })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Meet on video. See how it works." })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
 });
 
@@ -72,7 +72,7 @@ test("auth-only product keeps real sign-in and never mounts live capture", async
   Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:capture},configurable:true});
   try {
     render(<MemoryRouter initialEntries={["/screening/live"]}><App {...props}/></MemoryRouter>);
-    await screen.findByRole("heading",{name:"The call is only half the work."});
+    await screen.findByRole("heading",{name:"Meet on video. See how it works."});
     expect(screen.queryByRole("link",{name:"Join a live call"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link",{name:"Sign in"}));
     await waitFor(() => expect(screen.getByRole("button",{name:"Sign in to VideoMeet"})).toBeEnabled());

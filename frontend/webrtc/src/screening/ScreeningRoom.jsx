@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { base, decisions, defaultRecap, sampleNotePath, screens, source, recordSource } from "./fixtures.js";
+import { base, decisions, defaultRecap, sampleNotePath, source, recordSource } from "./fixtures.js";
 import "./screening.css";
+import { OpenRoomLanding, RoomBrand, RoomPlaque } from "./OpenRoom.jsx";
 import { startNotesExport } from "../meeting-note/export-handoff.mjs";
 import VideoMeetSignIn, { useVideoMeetSession } from "./VideoMeetSignIn.jsx";
 import { createSampleVideoMeetAuth } from "./videoMeetAuth.js";
@@ -25,7 +26,7 @@ function Evidence() {
 }
 function Stage({ context, camera }) {
   const active = context === "call";
-  const labels = { landing: "Northline design review", workspace: "2:00 PM IST · Northline design review", room: "Maya Rao · Northline", call: "Maya Rao · Sample still" };
+  const labels = { room: "Maya Rao · Northline", call: "Maya Rao · Sample still" };
   return <figure className={"sr-stage sr-stage-" + context}>
     <img src={sampleMaya} alt="Illustrative still of Maya Rao in the fictional Northline meeting" />
     {context === "room" && <span className="sr-stage-top">Maya is in the sample room</span>}
@@ -40,29 +41,35 @@ function Controls({ mic, camera, setMic, setCamera, active }) {
     {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
   </div>;
 }
-function Landing({ portfolio }) {
-  return <><div className="sr-grid sr-landing"><div><Header eyebrow={portfolio ? "Portfolio demo · no sign-in needed" : "Video meetings for client work"} title="The call is only half the work."><p>Arrive with a brief. Leave with decisions you can check and follow-ups you can share.</p>{portfolio && <p>Explore a fictional meeting with simulated camera, recap, and Notes actions.</p>}</Header>
-    <div className="sr-actions"><ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink><ButtonLink to={base + "/workspace"} secondary>Open sample workspace</ButtonLink></div></div><Stage context="landing" /></div>
-    <div className="sr-steps"><div><h3>Prepare</h3><p>See what needs a decision.</p></div><div><h3>Meet</h3><p>Join with a mic and camera check.</p></div><div><h3>Follow through</h3><p>Review the recap and decide what to save.</p></div></div></>;
-}
 function AccountWorkspace({ username, liveAvailable }) {
-  return <><Header eyebrow="VideoMeet / Account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
-    <div className="sr-grid sr-workspace">
-      <section className="sr-section"><h2>Meetings</h2><p>No meetings yet.</p>
+  return <>
+    <Header eyebrow="VideoMeet account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
+    <div className="or-workroom">
+      <RoomPlaque label="Your workspace" title="Your meeting room." status={liveAvailable ? "Live access available" : "No room open"} />
+      <section className="or-workroom-details">
+        <h2>Meetings</h2>
+        <p>No meetings yet.</p>
         {liveAvailable ? <ButtonLink to={base + "/live"}>Join a live call</ButtonLink> : <p>Live calls aren’t enabled in this release.</p>}
+        <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink>
       </section>
-      <section className="sr-section"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
     </div>
-    <div className="sr-actions"><ButtonLink to={base + "/sign-in"} secondary>Account settings</ButtonLink>
-      <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink></div>
+    <section className="or-followups"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
   </>;
 }
 
 function Workspace() {
-  return <><Header eyebrow="Monday, 14 December" title="Today at Northline" /><div className="sr-grid sr-workspace">
-    <section className="sr-section"><h2>Next on the calendar</h2><Stage context="workspace" /><ButtonLink to={base + "/room"}>Open meeting room</ButtonLink></section>
-    <aside className="sr-section"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share revised mockups</strong><small>Northline kickoff</small></div><small>Due today</small></li><li><div><strong>Confirm delivery date</strong><small>Northline design review</small></div><small>Due Friday</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></aside>
-  </div></>;
+  return <>
+    <Header eyebrow="Sample workspace / Monday, 14 December" title="Today at Northline" />
+    <div className="or-workroom">
+      <RoomPlaque label="Northline Studio / Sample" title="Northline design review" status="2:00 PM IST · 30 minutes" />
+      <section className="or-workroom-details">
+        <h2>Next on the calendar</h2>
+        <p>Maya Rao and you. Review the homepage image and confirm when final files are due.</p>
+        <ButtonLink to={base + "/room"}>Open meeting room</ButtonLink>
+      </section>
+    </div>
+    <section className="or-followups"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share revised mockups</strong><small>Northline kickoff</small></div><small>Due today</small></li><li><div><strong>Confirm delivery date</strong><small>Northline design review</small></div><small>Due Friday</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
+  </>;
 }
 function Room({ controls }) {
   return <><Header eyebrow="Pre-meeting / Northline Studio" title="Northline design review"><p>Today, 2:00 PM IST · 30 minutes</p></Header><div className="sr-grid sr-room">
@@ -86,7 +93,7 @@ function Call({ controls, consent, setConsent }) {
 }
 function Record({ draft, edit, approve, approval, selected, toggle, exportUnavailable }) {
   return <><Header eyebrow="Northline design review / After the call" title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
-    <section className="sr-section"><span className="sr-tag">AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
+    <section className="sr-section"><span className="sr-tag">Sample AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
       <details className="sr-brief"><summary>View supporting transcript · {recordSource.timestamp}</summary><p>Maya: “Let’s use the courtyard photo. {recordSource.text}”</p></details>
       <fieldset><legend>Follow-up tasks</legend>{decisions.map(x => <label key={x.id} className="sr-check"><input type="checkbox" checked={selected.includes(x.id)} onChange={() => toggle(x.id)} />{x.text}</label>)}</fieldset>
       <div className="sr-actions"><button type="button" className="sr-button" onClick={approve} disabled={!draft.trim() || Boolean(approval)}>{approval ? "Recap approved" : "Approve recap and tasks"}</button>
@@ -240,13 +247,25 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const current = location.pathname.replace(/\/$/, "");
   const isAccountPage = accountWorkspace && ["/my-workspace", "/sign-in", "/sign-up"].some(route => current === base + route);
   const isLiveRoom = liveAvailable && current === base + "/live";
-  return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell"} ref={layout}>
+  const isSamplePage = ["/workspace", "/room", "/call", "/record", "/notes", "/notes/sample"].some(route => current === base + route);
+  const authenticated = Boolean(auth.session?.authenticated);
+  return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell or-shell"} ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
-    {!isLiveRoom && !isAccountPage && <nav className="sr-path" aria-label="Sample screens"><strong>Screening Room · design review</strong>{screens.map(x => <Link key={x.label} to={base + x.key} aria-current={current === base + x.key ? "page" : undefined}>{x.label}</Link>)}</nav>}
-    <header className="sr-top"><Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link><div className="sr-account-links">{(portfolio ? portfolio.liveUrl : liveAvailable) && !isLiveRoom && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}<Link to={base + (accountWorkspace ? "/my-workspace" : "/workspace")}>{accountWorkspace && auth.session?.authenticated ? "My workspace" : "Open workspace"}</Link><Link to={base + "/sign-in"}>{portfolio?.signInUrl ? "Create account / Sign in" : auth.session?.authenticated ? "VideoMeet account" : "Sign in"}</Link></div></header>
+    <header className="sr-top">
+      {isLiveRoom ? <Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link> : <RoomBrand />}
+      <nav className="sr-account-links" aria-label="VideoMeet account">
+        {current !== base && !isLiveRoom && (portfolio ? portfolio.liveUrl : liveAvailable) && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}
+        {portfolio?.signInUrl ? <Link to={base + "/sign-in"}>Create account / Sign in</Link> : !portfolio && <>
+          {accountWorkspace && authenticated && <Link to={base + "/my-workspace"}>My workspace</Link>}
+          <Link to={base + "/sign-in"}>{authenticated ? "VideoMeet account" : "Sign in"}</Link>
+          {accountWorkspace && !authenticated && signupEnabled === true && <Link className="sr-button sr-secondary" to={base + "/sign-up"}>Create account</Link>}
+        </>}
+      </nav>
+    </header>
+    {isSamplePage && <div className="or-sample-strip"><span>Fictional sample · No live media</span><Link to={base}>Exit sample</Link></div>}
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
-        <Route index element={<Landing portfolio={portfolio} />} />
+        <Route index element={<OpenRoomLanding portfolio={portfolio} accountWorkspace={accountWorkspace} authenticated={authenticated} signupEnabled={signupEnabled === true} liveAvailable={liveAvailable} />} />
         <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} />} />
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
@@ -260,6 +279,6 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="*" element={<Navigate to={base} replace />} />
       </Routes>
     </main>
-    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : isAccountPage ? "VideoMeet account pilot" : productMode ? "Screening Room sample · fictional meeting and recap" : portfolio ? "Portfolio demo · fictional meeting · no recording, AI requests, or account writes" : "Design preview · fictional meeting · no live calls, AI requests, or account writes"}</footer>
+    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : isAccountPage ? "VideoMeet account pilot" : isSamplePage ? "VideoMeet sample · fictional meeting and recap" : portfolio ? "VideoMeet portfolio" : "VideoMeet"}</footer>
   </div>;
 }
