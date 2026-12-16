@@ -54,8 +54,32 @@ function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, c
   </>;
 }
 
-function CallControls({ stop }) {
-  const { call, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
+function CallTimeRemaining({ expiresAt, shared = false }) {
+  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)));
+  const [warn, setWarn] = useState(false);
+  const warned = useRef(false);
+  useEffect(() => {
+    function tick() {
+      const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setLeft(seconds);
+      if (shared && seconds > 0 && seconds <= 60 && !warned.current) {
+        warned.current = true;
+        setWarn(true);
+      }
+    }
+    tick();
+    const interval = setInterval(tick, 250);
+    return () => clearInterval(interval);
+  }, [expiresAt, shared]);
+  const label = shared ? "Call time left" : "Your setup time left";
+  return <div className="sr-live-deadline">
+    <p role="timer" aria-live="off">{label}: <strong>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</strong></p>
+    {shared && <div role="status" aria-live="polite" aria-atomic="true">{warn ? "This call ends in a minute or less." : ""}</div>}
+  </div>;
+}
+
+function CallControls({ stop, leaseExpiresAt }) {
+  const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
   const [id, setId] = useState("");
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
@@ -65,7 +89,8 @@ function CallControls({ stop }) {
   const ready = Boolean(stream && me);
   const targetId = id.trim();
   const remotePlaying = Boolean(remoteStream && playingStream === remoteStream);
-  const failureMessage = connectionError === "no-answer" ? "No answer. You can call again." :
+  const failureMessage = connectionError === "expired" ? "The call time limit was reached. The call ended." :
+    connectionError === "no-answer" ? "No answer. You can call again." :
     connectionError === "no-media" ? "The call was answered, but audio and video didn’t connect. You can try again." :
     "Couldn’t connect the call. You can try again.";
   const state = mediaError ? "Can’t access the camera or microphone." : connectionError ? failureMessage :
@@ -100,6 +125,8 @@ function CallControls({ stop }) {
             {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
           </p>
         </div>
+        {callClock ? <CallTimeRemaining key={callClock.callId} expiresAt={callClock.expiresAt} shared />
+          : Number.isSafeInteger(leaseExpiresAt) && <CallTimeRemaining key="setup" expiresAt={leaseExpiresAt} />}
         {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
         <div className="sr-controls sr-toolbar sr-live-toolbar" role="group" aria-label="Live call controls">
           <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}>{muted ? "Unmute microphone" : "Mute microphone"}</button>
@@ -146,7 +173,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
     if (!setup?.expiresAt) return undefined;
     const expire=setTimeout(()=>{
       setSetup(null);
-      setError("This call setup expired. Start again to check availability.");
+      setError("Your setup time expired. Start again to check availability.");
     },Math.max(0,setup.expiresAt-Date.now()));
     return ()=>clearTimeout(expire);
   },[setup]);
@@ -184,10 +211,11 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
   if (!validSignalingOrigin(signalingUrl)) return null;
   return <>
     <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
-    {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket}>
-      <CallControls stop={() => setSetup(null)} />
+    {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket} leaseExpiresAt={setup.expiresAt}>
+      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} />
     </LiveCallProvider>
       : <><p className="sr-live-status" role="status">{preparing ? "Preparing the call relay. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup."}</p>
+        {prepareRelay && !preparing && !error && <p>After setup, you’ll see how much time is available before you call or answer.</p>}
         {error && <p role="alert">{error}</p>}
         {preparing ? <button type="button" className="sr-button sr-secondary" onClick={()=>{cancelPending();setPreparing(false);}}>Cancel setup</button>
           : <button type="button" className="sr-button" onClick={start}>Start camera and microphone</button>}</>}

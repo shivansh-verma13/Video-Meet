@@ -203,3 +203,10 @@
 .sr-shell--live .sr-heading {margin-bottom:1rem}
 .sr-shell--live .sr-heading h1 {font-size:clamp(1.85rem,4vw,3rem)}
 .sr-shell--live .sr-live-toolbar {margin-top:0}
+
+.sr-live-deadline {
+  margin-block: 0.25rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.sr-live-deadline p { margin: 0; }
+.sr-live-deadline [role="status"] { min-block-size: 1.5em; margin-top: 0.35rem; }

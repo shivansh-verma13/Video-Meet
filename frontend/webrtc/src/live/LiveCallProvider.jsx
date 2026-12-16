@@ -8,7 +8,7 @@ export const LiveCallContext = createContext(null);
 const MEDIA_TIMEOUT_MS = 25000;
 const ANSWER_TIMEOUT_MS = 60000;
 
-export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, relayConfig }) => {
+export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, relayConfig, leaseExpiresAt }) => {
   const [stream, setStream] = useState(null);
   const [me, setMe] = useState("");
   const [call, setCall] = useState({});
@@ -21,6 +21,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   const [dialing, setDialing] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [callClock, setCallClock] = useState(null);
 
   const socketRef = useRef(null);
   const current = useRef(null);
@@ -36,6 +37,8 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       }
     }
     clearTimeout(active?.timeout);
+    clearTimeout(active?.deadlineTimer);
+    setCallClock(null);
     active?.peer?.destroy();
     setPeerConnected(false);
     setConnectionError(error);
@@ -53,6 +56,20 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       if (current.current === active) finish(true, error);
     }, ms);
   }, [finish]);
+
+  const applyCallDeadline = useCallback((active, serverDeadline) => {
+    if (!getSocketTicket || !Number.isSafeInteger(leaseExpiresAt) ||
+        !Number.isSafeInteger(serverDeadline) || serverDeadline <= 0 ||
+        current.current !== active) return;
+    const expiresAt = Math.min(active.expiresAt ?? Infinity, leaseExpiresAt, serverDeadline);
+    if (expiresAt === active.expiresAt) return;
+    clearTimeout(active.deadlineTimer);
+    active.expiresAt = expiresAt;
+    setCallClock({ callId: active.callId, expiresAt });
+    active.deadlineTimer = setTimeout(() => {
+      if (current.current === active) finish(false, "expired");
+    }, Math.max(0, expiresAt - Date.now()));
+  }, [finish, getSocketTicket, leaseExpiresAt]);
 
   useEffect(() => {
     let disposed = false;
@@ -96,19 +113,22 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         }
         finish(false,getSocketTicket ? "setup" : null);
       });
-      socket.on("calluser", ({ callId, signal, from, name: callerName }) => {
+      socket.on("calluser", ({ callId, signal, from, name: callerName, expiresAt }) => {
         if (current.current) {
           socket.emit("endcall", { callId });
           return;
         }
-        current.current = { callId, signal, from };
+        const active = { callId, signal, from };
+        current.current = active;
+        applyCallDeadline(active, expiresAt);
         setConnectionError(null);
         setCallEnded(false);
         setCall({ isReceivedCall: true, from, signal, name: callerName });
       });
-      socket.on("callaccepted", ({ callId, signal }) => {
+      socket.on("callaccepted", ({ callId, signal, expiresAt }) => {
         const active = current.current;
         if (active?.callId !== callId || !active?.peer || active.answered) return;
+        applyCallDeadline(active, expiresAt);
         try {
           active.answered = true;
           startTimeout(active, MEDIA_TIMEOUT_MS, "no-media");
@@ -119,8 +139,8 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
           finish(true, "setup");
         }
       });
-      socket.on("callended", ({ callId }) => {
-        if (current.current?.callId === callId) finish();
+      socket.on("callended", ({ callId, reason }) => {
+        if (current.current?.callId === callId) finish(false, getSocketTicket && (reason === "expired" || current.current.expiresAt <= Date.now()) ? "expired" : null);
       });
       socket.connect();
       if (!getSocketTicket) capture();
@@ -141,10 +161,11 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       const active = current.current;
       current.current = null;
       clearTimeout(active?.timeout);
+      clearTimeout(active?.deadlineTimer);
       active?.peer?.destroy();
       localStream?.getTracks().forEach((track) => track.stop());
     };
-  }, [finish, signalingUrl, startTimeout, getSocketTicket]);
+  }, [finish, signalingUrl, startTimeout, getSocketTicket, applyCallDeadline]);
 
   const createPeer = (active, initiator) => {
     const peer = new Peer({ initiator, trickle: false, stream, ...(relayConfig ? {config:relayConfig} : {}) });
@@ -204,7 +225,9 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         socket.timeout(5000).emit("calluser", {
           callId: active.callId, userToCall: id, signalData, name,
         }, (err, result) => {
-          if (current.current === active && (err || !result?.ok)) finish(true, "setup");
+          if (current.current !== active) return;
+          if (err || !result?.ok) finish(true, getSocketTicket && result?.reason === "expired" ? "expired" : "setup");
+          else applyCallDeadline(active, result.expiresAt);
         });
       });
     } catch {
@@ -223,6 +246,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     <LiveCallContext.Provider
       value={{
         call,
+        callClock,
         dialing,
         answering,
         peerConnected,

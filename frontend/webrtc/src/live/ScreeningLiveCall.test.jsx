@@ -274,3 +274,67 @@ test("a denied public relay never mints a ticket or requests media", async()=>{
   expect(capture).not.toHaveBeenCalled();
   expect(mockSockets).toHaveLength(0);
 });
+
+test("public timer uses the shorter server call deadline, warns once, and ends clearly",async()=>{
+  const relayConfig={iceTransportPolicy:"relay",iceServers:[]};
+  const prepareRelay=jest.fn(async()=>({relayConfig,readyAt:Date.now(),expiresAt:Date.now()+135_000}));
+  const getSocketTicket=jest.fn(async()=>"A".repeat(43));
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{
+    signalingUrl:"https://videomeet-portfolio-accounts.onrender.com",prepareRelay,getSocketTicket,
+  }} /></MemoryRouter>);
+  const start=await screen.findByRole("button",{name:"Start camera and microphone"});
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  fireEvent.click(start);
+  await screen.findByText("Ready to call.");
+  expect(screen.getByRole("timer")).toHaveTextContent("Your setup time left: 2:15");
+  jest.useFakeTimers();
+  try {
+    const expiresAt=Date.now()+62_000;
+    act(()=>mockSockets[0].handlers.calluser({callId:"soon",from:"fixture",signal:{offer:"fixture"},expiresAt}));
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-live","off");
+    expect(screen.getByRole("timer")).toHaveTextContent("Call time left: 1:02");
+    expect(screen.queryByText("This call ends in a minute or less.")).not.toBeInTheDocument();
+    act(()=>jest.advanceTimersByTime(2000));
+    const warning=screen.getByText("This call ends in a minute or less.");
+    act(()=>jest.advanceTimersByTime(9000));
+    expect(screen.getByText("This call ends in a minute or less.")).toBe(warning);
+    expect(screen.getByRole("timer")).toHaveTextContent("Call time left: 0:51");
+    act(()=>jest.advanceTimersByTime(51_000));
+    expect(screen.getByText("The call time limit was reached. The call ended.")).toBeVisible();
+    expect(screen.getByRole("timer")).toHaveTextContent("Your setup time left:");
+    expect(screen.queryByRole("button",{name:"Answer call"})).not.toBeInTheDocument();
+  } finally {jest.useRealTimers();}
+});
+
+test("public caller uses server ack, does not lengthen a deadline on later accept, and respects server expiry",async()=>{
+  const prepareRelay=jest.fn(async()=>({relayConfig:{iceTransportPolicy:"relay",iceServers:[]},
+    readyAt:Date.now(),expiresAt:Date.now()+180_000}));
+  const getSocketTicket=jest.fn(async()=>"A".repeat(43));
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{
+    signalingUrl:"https://videomeet-portfolio-accounts.onrender.com",prepareRelay,getSocketTicket,
+  }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+  await screen.findByText("Ready to call.");
+  const prior=Object.getOwnPropertyDescriptor(window,"crypto");
+  Object.defineProperty(window,"crypto",{configurable:true,value:{randomUUID:()=>"caller-fixture"}});
+  jest.useFakeTimers();
+  try {
+    fireEvent.change(screen.getByLabelText("Participant call ID"),{target:{value:"other"}});
+    fireEvent.click(screen.getByRole("button",{name:"Call participant"}));
+    act(()=>mockPeers[0].handlers.signal({offer:"fixture"}));
+    const offer=mockSockets[0].emit.mock.calls.find(([name])=>name==="calluser");
+    expect(offer[1]).not.toHaveProperty("expiresAt");
+    act(()=>offer[2](null,{ok:true,expiresAt:Date.now()+91_000}));
+    expect(screen.getByRole("timer")).toHaveTextContent("Call time left: 1:31");
+    act(()=>mockSockets[0].handlers.callaccepted({callId:"caller-fixture",signal:{answer:"fixture"},expiresAt:Date.now()+120_000}));
+    expect(screen.getByRole("timer")).toHaveTextContent("Call time left: 1:31");
+    act(()=>mockSockets[0].handlers.callended({callId:"earlier-call",reason:"expired"}));
+    expect(screen.getByRole("timer")).toHaveTextContent("Call time left: 1:31");
+    act(()=>mockSockets[0].handlers.callended({callId:"caller-fixture",reason:"expired"}));
+    expect(screen.getByText("The call time limit was reached. The call ended.")).toBeVisible();
+    expect(mockPeers[0].destroy).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+    if(prior)Object.defineProperty(window,"crypto",prior);else delete window.crypto;
+  }
+});
