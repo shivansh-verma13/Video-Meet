@@ -43,3 +43,57 @@ test("cancel aborts in-flight writes and prevents future ones", async () => {
   assert.equal(await stream.onSegment(utterance), false);
   assert.equal(starts, 1);
 });
+
+const cited = {
+  status: "cited_excerpts", saved: false, requiresApprovalForActions: true, actions: [],
+  body: [{ kind: "transcript_quote", text: "Fictional launch is Thursday.", evidenceIds: ["ref"] }],
+  evidence: [{ evidenceId: "ref", ref: { type: "meetingSegment", meetingId: approved.roomId,
+    generation: approved.epoch, revision: 3, segmentId: "fictional-segment" } }],
+};
+const question = { question: "When is the fictional launch?", revision: 3 };
+
+test("staging answers send only the verified scope and return exact citations", async () => {
+  const calls = [];
+  let reply = cited;
+  const client = createFictionalSpeechBridge({ ...options, readVerifiedScope: () => approved,
+    fetcher: async (...args) => { calls.push(args); return { ok: true, json: async () => reply }; },
+  }).openAnswer();
+  assert.equal(await client.ask({ ...question, revision: -1 }), null);
+  assert.deepEqual(await client.ask({ ...question, roomId: "ignored" }), {
+    status: "cited_excerpts", excerpts: [{ text: cited.body[0].text,
+      citation: {roomId: approved.roomId, epoch: approved.epoch, revision: 3, segmentId: "fictional-segment"} }],
+  });
+  const [[path, request]] = calls;
+  assert.equal(path, "/meeting-ai/speech/answer");
+  assert.deepEqual(JSON.parse(request.body), { roomId: approved.roomId, epoch: approved.epoch, ...question });
+  assert.equal(request.cache, "no-store");
+  assert.equal(request.redirect, "error");
+  reply = structuredClone(cited);
+  reply.evidence[0].ref.revision = 2;
+  assert.equal(await client.ask(question), null);
+  reply = { ...cited, actions: [{ type: "save" }] };
+  assert.equal(await client.ask(question), null);
+  reply = { ...cited, status: "no_answer", body: [], evidence: [] };
+  assert.deepEqual(await client.ask(question), { status: "no_answer", excerpts: [] });
+});
+
+test("staging answers drop responses if consent changes during parsing", async () => {
+  let scope = approved, finish, parsing;
+  const started = new Promise(resolve => { parsing = resolve; });
+  const bridge = createFictionalSpeechBridge({ ...options, readVerifiedScope: () => scope,
+    fetcher: async () => ({ok: true, json: () => new Promise(resolve => {
+      finish = resolve; parsing();
+    })}),
+  });
+  const client = bridge.openAnswer();
+  const pending = client.ask(question);
+  await started;
+  assert.equal(await client.ask(question), null);
+  scope = { ...approved, consented: false };
+  assert.equal(bridge.openAnswer(), null);
+  finish(cited);
+  assert.equal(await pending, null);
+  client.cancel();
+  scope = approved;
+  assert.equal(await client.ask(question), null);
+});
