@@ -1,0 +1,24 @@
+[build]
+  base = "frontend/webrtc"
+  command = "npm ci --include=dev --no-audit && npm run build:vite -- --base=/"
+  publish = "vite-build"
+
+[build.environment]
+  NODE_VERSION = "24.24.0"
+  VITE_PUBLIC_PORTFOLIO = "true"
+  VITE_PORTFOLIO_BROWSER_ROUTING = "true"
+  VITE_PORTFOLIO_LIVE_URL = ""
+  VITE_PORTFOLIO_SIGNIN_URL = "https://videomeet-portfolio-accounts.onrender.com/screening/sign-in"
+
+# Rewrite only known SPA URLs. Keep nonexistent assets and backend paths real 404s.
+[[redirects]]
+  from = "/screening"
+  to = "/index.html"
+  status = 200
+  force = false
+
+[[redirects]]
+  from = "/screening/*"
+  to = "/index.html"
+  status = 200
+  force = false
