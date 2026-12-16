@@ -34,11 +34,14 @@ function citedResult(result, scope, revision) {
 export function createFictionalSpeechBridge({
   privateFictionalStaging = false, stagingOrigin, browserOrigin = globalThis.location?.origin,
   readVerifiedScope, fetcher = globalThis.fetch, uuid = () => globalThis.crypto.randomUUID(),
+  allowLoopbackRehearsal = false,
 } = {}) {
   let canonical = false;
   try {
     const url = new URL(stagingOrigin);
-    canonical = url.protocol === "https:" && url.origin === stagingOrigin && url.origin === browserOrigin;
+    const transport = url.protocol === "https:" ||
+      (allowLoopbackRehearsal === true && url.protocol === "http:" && url.hostname === "127.0.0.1");
+    canonical = transport && url.origin === stagingOrigin && url.origin === browserOrigin;
   } catch { /* invalid target */ }
   if (privateFictionalStaging !== true || !canonical || typeof readVerifiedScope !== "function" ||
       typeof fetcher !== "function") return null;
