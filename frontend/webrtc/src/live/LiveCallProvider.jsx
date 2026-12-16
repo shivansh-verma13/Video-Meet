@@ -8,7 +8,7 @@ export const LiveCallContext = createContext(null);
 const MEDIA_TIMEOUT_MS = 25000;
 const ANSWER_TIMEOUT_MS = 60000;
 
-export const LiveCallProvider = ({ children, signalingUrl }) => {
+export const LiveCallProvider = ({ children, signalingUrl, rtcConfig }) => {
   const [stream, setStream] = useState(null);
   const [me, setMe] = useState("");
   const [call, setCall] = useState({});
@@ -119,7 +119,7 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
   }, [finish, signalingUrl, startTimeout]);
 
   const createPeer = (active, initiator) => {
-    const peer = new Peer({ initiator, trickle: false, stream });
+    const peer = new Peer({ initiator, trickle: false, stream, ...(rtcConfig ? { config: rtcConfig } : {}) });
     active.peer = peer;
     startTimeout(active, initiator ? ANSWER_TIMEOUT_MS : MEDIA_TIMEOUT_MS, initiator ? "no-answer" : "no-media");
     peer.on("connect", () => {
@@ -221,5 +221,6 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
 LiveCallProvider.propTypes = {
   children: PropTypes.node.isRequired,
   signalingUrl: PropTypes.string.isRequired,
+  rtcConfig: PropTypes.object,
 };
 
