@@ -75,6 +75,9 @@ try {
   await check({ directory: "vite-build-fallback", origin: netlify, url: netlify + "/" },
     async (page, requests) => {
       await page.getByRole("heading", { name: /the call is only half the work/i }).waitFor();
+      await page.getByRole("link", { name: "Create account / Sign in" }).click();
+      await page.waitForURL("**/screening/sign-in");
+      await page.getByRole("heading", { name: "Create an account or sign in" }).waitFor();
       await page.locator('a[href="https://videomeet-portfolio-accounts.onrender.com/screening/sign-in"]').first().waitFor();
       assert.equal(requests(), 0);
     });
