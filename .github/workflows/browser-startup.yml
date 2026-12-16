@@ -1,0 +1,29 @@
+name: Browser startup smoke
+on:
+  pull_request:
+    paths:
+      - 'frontend/webrtc/**'
+      - '.github/workflows/browser-startup.yml'
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend/webrtc
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --ignore-scripts --no-audit
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/videomeet-browser" --ignore-scripts --no-audit playwright@1.58.2
+          "$RUNNER_TEMP/videomeet-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - run: |
+          VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_VIDEOMEET_NETLIFY_AUTH=true npm run build:vite -- --outDir vite-build-auth
+          VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_PORTFOLIO_SIGNIN_URL=https://videomeet-portfolio-accounts.onrender.com/screening/sign-in npm run build:vite -- --outDir vite-build-fallback
+          VITE_PUBLIC_PORTFOLIO=true npm run build:vite -- --base=./ --outDir vite-build-pages
+      - run: node scripts/browser-startup-smoke.mjs
