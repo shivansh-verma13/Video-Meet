@@ -19,7 +19,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit
       - run: |
           npm install --prefix "$RUNNER_TEMP/videomeet-browser" --ignore-scripts --no-audit playwright@1.58.2
-          "$RUNNER_TEMP/videomeet-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/videomeet-browser/node_modules/.bin/playwright" install chromium
       - run: |
           VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_VIDEOMEET_NETLIFY_AUTH=true npm run build:vite -- --outDir vite-build-auth
           VITE_PUBLIC_PORTFOLIO=true VITE_PORTFOLIO_BROWSER_ROUTING=true NETLIFY=true CONTEXT=production VITE_PORTFOLIO_SIGNIN_URL=https://videomeet-portfolio-accounts.onrender.com/screening/sign-in npm run build:vite -- --outDir vite-build-fallback
