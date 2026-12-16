@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
-import { BrowserRouter, HashRouter, MemoryRouter, useNavigate } from "react-router-dom";
+import { BrowserRouter, HashRouter, MemoryRouter, Link, useLocation } from "react-router-dom";
 import { publicEntryLink } from "./portfolio.js";
 import { loadVideoMeetConfig, NETLIFY_ACCOUNT_ORIGIN } from "./product-config.js";
 
@@ -18,11 +18,14 @@ const netlifyAuth = portfolioBrowserRouting && meta("videomeet-netlify-auth") ==
   window.location.origin === NETLIFY_ACCOUNT_ORIGIN;
 const Router = publicPortfolio && !portfolioBrowserRouting ? HashRouter : offlinePreview ? MemoryRouter : BrowserRouter;
 const initialEntries = offlinePreview ? ["/screening"] : undefined;
+// Only public views may render before the same-origin account service responds.
+const independentPaths = new Set(["", "/screening", "/screening/room",
+  "/screening/workspace", "/screening/call", "/screening/record"]);
 
 function VideoMeetEntry() {
   const [attempt, setAttempt] = useState(0);
   const [authUnavailable, setAuthUnavailable] = useState(false);
-  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [appProps, setAppProps] = useState(offlinePreview || (publicPortfolio && !netlifyAuth) ? { portfolio } : null);
 
   useEffect(() => {
@@ -47,11 +50,14 @@ function VideoMeetEntry() {
     return () => { active = false; window.clearTimeout(deadline); controller.abort(); };
   }, [attempt]);
 
+  if (!appProps && netlifyAuth && independentPaths.has(pathname.replace(/\/+$/, ""))) {
+    return <App productMode />;
+  }
   if (!appProps && authUnavailable) return <main className="sr-page">
     <h1>VideoMeet accounts aren’t ready yet</h1>
     <p role="status">The account service may be waking up. Retry or open the sample without signing in.</p>
     <button type="button" onClick={() => { setAuthUnavailable(false); setAttempt(n => n + 1); }}>Retry connection</button>{" "}
-    <button type="button" onClick={() => { setAppProps({ portfolio }); navigate("/screening/room", { replace: true }); }}>Open sample</button>
+    <Link to="/screening/room">Open sample</Link>
   </main>;
   if (!appProps) return <p role="status">{netlifyAuth ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</p>;
   return <App {...appProps} />;
