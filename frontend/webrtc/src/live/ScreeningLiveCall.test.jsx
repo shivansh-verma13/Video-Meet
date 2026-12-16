@@ -1,3 +1,4 @@
+import { createPublicCallClient } from "./public-call-client";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "../App";
@@ -273,6 +274,32 @@ test("a denied public relay never mints a ticket or requests media", async()=>{
   expect(getSocketTicket).not.toHaveBeenCalled();
   expect(capture).not.toHaveBeenCalled();
   expect(mockSockets).toHaveLength(0);
+});
+
+test.each([
+  [{code:"pilot_data_limit"}, "Live calls are paused because VideoMeet reached its relay allowance"],
+  [{code:"relay_unavailable"}, "Live calls aren’t available right now"],
+  [{code:"arbitrary", message:"internal fixture"}, "Live calls aren’t available right now"],
+])("public relay failure is explained without opening devices (%o)", async (body, message) => {
+  const fetchImpl=jest.fn(async()=>({
+    ok:false, status:503, headers:{get:()=>"application/json; charset=utf-8"},
+    json:async()=>body,
+  }));
+  const {prepareRelay,getSocketTicket}=createPublicCallClient(fetchImpl);
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{
+    signalingUrl:"https://videomeet-portfolio-accounts.onrender.com",prepareRelay,getSocketTicket,
+  }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(screen.getByRole("link",{name:"Open the fictional sample instead"})).toBeVisible();
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+  expect(fetchImpl.mock.calls[0][0]).toBe("/videomeet/relay");
+  expect(capture).not.toHaveBeenCalled();
+  expect(mockSockets).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"Try call setup again"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+  expect(capture).not.toHaveBeenCalled();
 });
 
 test("public timer uses the shorter server call deadline, warns once, and ends clearly",async()=>{

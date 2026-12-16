@@ -204,6 +204,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
       },Math.max(0,cfg.readyAt-Date.now()));
     } catch (e){
       if(e?.code==="pilot_at_capacity")fail("The two pilot seats are in use. Try again later.");
+      else if(e?.code==="pilot_data_limit")fail("Live calls are paused because VideoMeet reached its relay allowance. You can still use your workspace or try the sample.");
       else if(e?.code==="sign_in_required")fail("Sign in again before starting a call.");
       else fail("Live calls aren’t available right now. Try again later.");
     }
@@ -218,7 +219,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
         {prepareRelay && !preparing && !error && <p>After setup, you’ll see how much time is available before you call or answer.</p>}
         {error && <p role="alert">{error}</p>}
         {preparing ? <button type="button" className="sr-button sr-secondary" onClick={()=>{cancelPending();setPreparing(false);}}>Cancel setup</button>
-          : <button type="button" className="sr-button" onClick={start}>Start camera and microphone</button>}</>}
+          : <button type="button" className="sr-button" onClick={start}>{error ? "Try call setup again" : "Start camera and microphone"}</button>}</>}
     <p className="sr-auth-sample"><Link to={base + "/room"}>Open the fictional sample instead</Link></p>
   </>;
 }

@@ -9,6 +9,13 @@ export function createPublicCallClient(fetchImpl,now=Date.now) {
       });
       if (!res.ok || !/^application\/json(?:\s*;|$)/i.test(res.headers.get("content-type")??"")) {
         const codes={401:"sign_in_required",403:"live_setup_refused",429:"pilot_at_capacity"};
+        // A known relay denial can carry more information than HTTP 503 alone.
+        // Do not accept arbitrary provider text or error codes from other endpoints.
+        if (path === "/videomeet/relay" && res.status === 503 &&
+            /^application\/json(?:\s*;|$)/i.test(res.headers.get("content-type") ?? "")) {
+          const reason = await res.json().catch(() => null);
+          if (reason?.code === "pilot_data_limit") throw {code:"pilot_data_limit"};
+        }
         throw {code:codes[res.status]??"relay_unavailable"};
       }
       return await res.json();
