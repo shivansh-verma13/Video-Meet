@@ -28,6 +28,21 @@
   force = true
   signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
 
+# Review-only calling ingress. Both targets deny requests unless the separate pilot is configured.
+[[redirects]]
+  from = "https://videomeeet.netlify.app/videomeet/relay"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/videomeet/relay"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/videomeet/socket-ticket"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/videomeet/socket-ticket"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
 # Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"

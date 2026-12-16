@@ -42,6 +42,7 @@ function VideoMeetEntry() {
     loadVideoMeetConfig({
       origin: window.location.origin, fetchImpl: (...args) => window.fetch(...args), signal: controller.signal,
       requireNetlifyAuth: netlifyAuth,
+      allowPublicCalling: netlifyAuth && meta("videomeet-netlify-calling")==="true",
     }).then(props => {
       window.clearTimeout(deadline);
       if (active && !controller.signal.aborted) setAppProps(props);

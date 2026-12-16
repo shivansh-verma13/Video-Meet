@@ -5,9 +5,9 @@ import App from "../App";
 const mockSockets = [];
 const mockPeers = [];
 jest.mock("socket.io-client", () => ({
-  io: () => {
+  io: (url, options) => {
     const handlers = {};
-    const socket = { id: "my-call-id", connected: false, handlers,
+    const socket = { url, options, id: "my-call-id", connected: false, handlers,
       on: (name, handler) => { handlers[name] = handler; },
       removeAllListeners: jest.fn(),
       connect: () => { socket.connected = true; handlers.connect(); },
@@ -44,6 +44,7 @@ const capture = jest.fn(async () => mockStream);
 beforeEach(() => {
   mockSockets.length = 0;
   mockPeers.length = 0;
+  capture.mockClear();
   capture.mockResolvedValue(mockStream);
   jest.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
   video.enabled = audio.enabled = true;
@@ -232,4 +233,44 @@ test("a late presented frame permits connection; stale frame after hang-up canno
     delete HTMLVideoElement.prototype.requestVideoFrameCallback;
     delete HTMLVideoElement.prototype.cancelVideoFrameCallback;
   }
+});
+
+test("public pilot requests a relay and a fresh frame-only ticket after consent, then passes TURN to the peer", async () => {
+  const relayConfig={iceTransportPolicy:"relay",iceServers:[{urls:["turns:global.turn.getbaton.io:443?transport=tcp"],username:"synthetic",credential:"synthetic"}]};
+  const prepareRelay=jest.fn(async()=>({relayConfig,readyAt:Date.now(),expiresAt:Date.now()+10000}));
+  const getSocketTicket=jest.fn(async()=>"A".repeat(43));
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{
+    signalingUrl:"https://videomeet-portfolio-accounts.onrender.com",prepareRelay,getSocketTicket,
+  }} /></MemoryRouter>);
+  const start=await screen.findByRole("button",{name:"Start camera and microphone"});
+  expect(prepareRelay).not.toHaveBeenCalled();
+  expect(getSocketTicket).not.toHaveBeenCalled();
+  expect(capture).not.toHaveBeenCalled();
+  expect(mockSockets).toHaveLength(0);
+  fireEvent.click(start);
+  await screen.findByText("Ready to call.");
+  expect(prepareRelay).toHaveBeenCalledTimes(1);
+  expect(getSocketTicket).toHaveBeenCalledTimes(1);
+  expect(mockSockets[0].url).toBe("https://videomeet-portfolio-accounts.onrender.com");
+  expect(mockSockets[0].options).toMatchObject({transports:["websocket"],upgrade:false,reconnection:false,auth:{ticket:"A".repeat(43)}});
+  expect(mockSockets[0].options).not.toHaveProperty("query");
+  expect(mockSockets[0].options).not.toHaveProperty("withCredentials");
+  act(()=>mockSockets[0].handlers.calluser({callId:"fixture",from:"other",signal:{offer:"fixture"}}));
+  fireEvent.click(screen.getByRole("button",{name:"Answer call"}));
+  expect(mockPeers[0].options.config).toEqual(relayConfig);
+  fireEvent.click(screen.getByRole("button",{name:"Stop live setup"}));
+  expect(mockSockets[0].disconnect).toHaveBeenCalledTimes(1);
+});
+
+test("a denied public relay never mints a ticket or requests media", async()=>{
+  const prepareRelay=jest.fn(async()=>{throw Object.assign(new Error("fixture"),{code:"pilot_at_capacity"});});
+  const getSocketTicket=jest.fn();
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{
+    signalingUrl:"https://videomeet-portfolio-accounts.onrender.com",prepareRelay,getSocketTicket,
+  }} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The two pilot seats are in use");
+  expect(getSocketTicket).not.toHaveBeenCalled();
+  expect(capture).not.toHaveBeenCalled();
+  expect(mockSockets).toHaveLength(0);
 });
