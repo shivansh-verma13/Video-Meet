@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base } from "./fixtures.js";
+import { InlineLoading } from "./LoadingStatus.jsx";
 import { previewSignupPassword } from "./videoMeetAuth.js";
 
 export function useVideoMeetSession(client) {
@@ -80,7 +81,9 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
       <p>VideoMeet stores your username, a password hash, and information needed to keep you signed in. Don’t put personal information in your username or reuse a password from another site.</p>
       {accountDeletionEnabled === true && <p>You can delete your VideoMeet account from account settings.</p>}
     </aside>}
-    {auth.busy === "session" && <p role="status">Checking your VideoMeet session…</p>}
+    {auth.busy === "session" && <InlineLoading>Checking your VideoMeet session…</InlineLoading>}
+    {auth.busy === "login" && <InlineLoading>Checking your username and password…</InlineLoading>}
+    {auth.busy === "signup" && <InlineLoading>Setting up your VideoMeet account…</InlineLoading>}
     {showError && <p role="alert">{auth.error.message}</p>}
     {auth.accountDeleted && <p role="status">Your VideoMeet account was deleted. Your Notes account was not changed.</p>}
     {auth.session?.authenticated
@@ -104,7 +107,7 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
         </details>}
       </div>
       : signup && !allowSignup ? <p>Account creation is not available right now. If you already have a VideoMeet account, you can still sign in.</p>
-      : <form className="sr-auth-form" onSubmit={e => {
+      : <form className="sr-auth-form" aria-busy={auth.busy === "login" || auth.busy === "signup"} onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
         const data = new FormData(form);

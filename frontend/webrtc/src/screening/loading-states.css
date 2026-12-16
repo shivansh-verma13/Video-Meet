@@ -1,0 +1,45 @@
+.vm-loading-mark {
+  display:block; flex:0 0 auto; width:1em; height:1em; border:2px solid currentColor;
+  border-right-color:transparent; border-radius:50%;
+  animation:vm-loading-turn .85s linear infinite;
+}
+@keyframes vm-loading-turn { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) {
+  .vm-loading-mark { animation:none }
+}
+.sr-shell .vm-inline-loading {
+  display:flex; align-items:center; gap:.6rem; padding:.65rem .8rem; margin:0 0 .95rem; min-height:44px;
+  width:fit-content; max-width:100%; border:1px solid #c9d2fb; border-radius:8px;
+  color:#243792; background:#eef2ff; font-weight:650; font-size:.92rem; text-wrap:pretty;
+}
+.vm-entry-loading .sr-card { max-width:40rem; }
+.vm-entry-loading .sr-top { margin-inline:auto; }
+.sr-shell .vm-entry-loading-title { font-size:clamp(2rem,5vw,3.3rem); max-width:22ch; }
+
+.vm-sample-image-status {
+  position:absolute; inset:3.2rem auto auto .65rem;
+  z-index:1; width:max-content;
+}
+.sr-shell .vm-sample-image-status p { margin:0; }
+.sr-shell .vm-sample-image-status .vm-sample-image-error {
+  background:#eef2ff; border:1px solid #c9d2fb; color:#243792;
+  border-radius:8px; padding:.65rem .8rem; font-weight:650; text-align:center;
+}
+.vm-sample-image-status { max-width:calc(100% - 2rem); }
+.sr-stage[data-sample-image="loading"],.sr-stage[data-sample-image="unavailable"] { background:#202d54; }
+.sr-stage[data-sample-image="unavailable"] img { visibility:hidden; }
+
+.vm-live-stage { isolation:isolate; position:relative; }
+.vm-live-stage .vm-live-canvas--connecting { background:#172746; }
+.sr-shell .vm-live-connecting {
+  position:absolute; z-index:2; inset:0; display:grid; place-content:center; justify-items:center;
+  gap:.65rem; pointer-events:none; padding:.65rem clamp(.6rem,4vw,3rem) clamp(2.5rem,9vw,6rem);
+  margin:0; color:#eef3ff; text-align:center; text-wrap:balance;
+}
+.vm-live-connecting .vm-loading-mark { color:#9ab8ff; font-size:clamp(1.2rem,3.5vw,2.2rem); }
+.vm-live-connecting strong { font-size:clamp(.9rem,2.05vw,1.35rem); line-height:1.25; font-weight:750; }
+.sr-shell .vm-live-connecting small { color:#c1cff1; font-size:clamp(.7rem,1.2vw,.87rem); }
+.vm-live-stage .sr-live-status:not(.vm-live-connecting) { margin:.55rem 0; }
+@media (max-width:620px) {
+  .sr-shell .vm-live-connecting { gap:.45rem; padding-bottom:clamp(3rem,14vw,5rem); }
+}

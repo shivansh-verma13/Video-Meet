@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
+import { RoomBrand } from "./screening/OpenRoom.jsx";
+import { InlineLoading } from "./screening/LoadingStatus.jsx";
 import { BrowserRouter, HashRouter, MemoryRouter, Link, useLocation } from "react-router-dom";
 import { publicEntryLink } from "./portfolio.js";
 import { loadVideoMeetConfig, NETLIFY_ACCOUNT_ORIGIN } from "./product-config.js";
@@ -59,7 +61,19 @@ function VideoMeetEntry() {
     <button type="button" onClick={() => { setAuthUnavailable(false); setAttempt(n => n + 1); }}>Retry connection</button>{" "}
     <Link to="/screening/room">Open sample</Link>
   </main>;
-  if (!appProps) return <p role="status">{netlifyAuth ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</p>;
+  if (!appProps) {
+    const openingAccount = /^\/screening\/(?:sign-in|sign-up|my-workspace|live)\/?$/.test(pathname);
+    return <div className="sr-shell or-shell vm-entry-loading">
+      <header className="sr-top"><RoomBrand /></header>
+      <main className="sr-main" id="sr-main">
+        <section className="sr-card">
+          <h1 className="vm-entry-loading-title">{openingAccount ? "VideoMeet accounts" : "VideoMeet"}</h1>
+          <InlineLoading>{openingAccount ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</InlineLoading>
+          {openingAccount && <Link to="/screening/room">Open sample</Link>}
+        </section>
+      </main>
+    </div>;
+  }
   return <App {...appProps} />;
 }
 

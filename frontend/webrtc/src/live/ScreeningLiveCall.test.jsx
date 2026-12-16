@@ -86,6 +86,7 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   const remote = { synthetic: true };
   await act(async () => mockPeers[0].handlers.stream(remote));
   expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
+  expect(screen.getByText("Call answered. Waiting for the other participant’s media.").closest(".vm-live-connecting")).toBeVisible();
   expect(participantMedia.srcObject).toBe(remote);
   expect(playParticipant).toHaveBeenCalledTimes(1);
   fireEvent.click(await screen.findByRole("button", { name: "Play participant audio and video" }));
@@ -96,6 +97,7 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
   await act(async () => mockPeers[0].handlers.connect());
   expect(screen.getByText("Call connected.")).toBeVisible();
+  expect(screen.queryByText("Call controls are below.")).not.toBeInTheDocument();
   await act(async () => mockSockets[0].handlers.callended({ callId: "unrelated" }));
   expect(screen.getByText("Call connected.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hang up" }));
@@ -180,7 +182,7 @@ test("transport alone cannot mark a first call ready or cancel the missing-video
     act(() => mockPeers[0].handlers.connect());
     act(() => mockPeers[0].handlers.stream({synthetic:true}));
     fireEvent.playing(screen.getByLabelText("Other participant’s video"));
-    expect(screen.getByText("Waiting for the first frame")).toBeVisible();
+    expect(screen.getByText("Call answered. Waiting for the other participant’s media.").closest(".vm-live-connecting")).toBeVisible();
     expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
     act(() => jest.advanceTimersByTime(25000));
     expect(screen.getByRole("status")).toHaveTextContent("audio and video didn’t connect");
@@ -214,7 +216,7 @@ test("a late presented frame permits connection; stale frame after hang-up canno
     };
     const first=accept("cold");
     act(() => jest.advanceTimersByTime(22000));
-    expect(screen.getByText("Waiting for the first frame")).toBeVisible();
+    expect(screen.getByText("Call answered. Waiting for the other participant’s media.").closest(".vm-live-connecting")).toBeVisible();
     act(() => first());
     expect(screen.getByText("Call connected.")).toBeVisible();
     act(() => jest.advanceTimersByTime(6000));
