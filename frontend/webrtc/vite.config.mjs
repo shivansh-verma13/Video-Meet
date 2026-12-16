@@ -13,6 +13,9 @@ export default defineConfig({
         if (process.env.NETLIFY === "true" && process.env.CONTEXT === "production" &&
             process.env.VITE_VIDEOMEET_NETLIFY_AUTH === "true") {
           tags.push({tag:"meta",attrs:{name:"videomeet-netlify-auth",content:"true"}});
+          if (process.env.VITE_VIDEOMEET_NETLIFY_CALLING === "true") {
+            tags.push({tag:"meta",attrs:{name:"videomeet-netlify-calling",content:"true"}});
+          }
         }
       }
       for (const [name, value] of [

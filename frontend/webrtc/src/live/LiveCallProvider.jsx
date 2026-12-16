@@ -8,7 +8,7 @@ export const LiveCallContext = createContext(null);
 const MEDIA_TIMEOUT_MS = 25000;
 const ANSWER_TIMEOUT_MS = 60000;
 
-export const LiveCallProvider = ({ children, signalingUrl }) => {
+export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, relayConfig }) => {
   const [stream, setStream] = useState(null);
   const [me, setMe] = useState("");
   const [call, setCall] = useState({});
@@ -57,58 +57,86 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
   useEffect(() => {
     let disposed = false;
     let localStream;
-    const socket = io(signalingUrl, {
-      autoConnect: false,
-    });
-    socketRef.current = socket;
-    socket.on("connect", () => setMe(socket.id));
-    socket.on("disconnect", () => {
-      setMe("");
-      finish();
-    });
-    socket.on("calluser", ({ callId, signal, from, name: callerName }) => {
-      if (current.current) {
-        socket.emit("endcall", { callId });
-        return;
-      }
-      current.current = { callId, signal, from };
-      setConnectionError(null);
-      setCallEnded(false);
-      setCall({ isReceivedCall: true, from, signal, name: callerName });
-    });
-    socket.on("callaccepted", ({ callId, signal }) => {
-      const active = current.current;
-      if (active?.callId !== callId || !active?.peer || active.answered) return;
-      try {
-        active.answered = true;
-        startTimeout(active, MEDIA_TIMEOUT_MS, "no-media");
-        active.peer.signal(signal);
-        setDialing(false);
-        setCallAccepted(true);
-      } catch {
-        finish(true, "setup");
-      }
-    });
-    socket.on("callended", ({ callId }) => {
-      if (current.current?.callId === callId) finish();
-    });
-    socket.connect();
-    const capture = navigator.mediaDevices?.getUserMedia;
-    if (!capture) setMediaError(true);
-    capture?.call(navigator.mediaDevices, { video: true, audio: true })
-      .then((media) => {
-        if (disposed) media.getTracks().forEach((track) => track.stop());
-        else {
-          localStream = media;
-          setStream(media);
+    let socket;
+    const controller=new AbortController();
+    let ticketTimer;
+    const capture=()=>{
+      const getMedia=navigator.mediaDevices?.getUserMedia;
+      if (!getMedia) setMediaError(true);
+      getMedia?.call(navigator.mediaDevices,{video:true,audio:true})
+        .then(media=>{
+          if (disposed || (getSocketTicket && !socket?.connected)) media.getTracks().forEach(track=>track.stop());
+          else {localStream=media;setStream(media);}
+        })
+        .catch(()=>{if (!disposed) setMediaError(true);});
+    };
+    const start=async()=>{
+      if (getSocketTicket) ticketTimer=setTimeout(()=>{controller.abort();if(!disposed)finish(false,"setup");},10000);
+      const ticket=getSocketTicket ? await getSocketTicket(controller.signal) : null;
+      clearTimeout(ticketTimer);
+      if (disposed || controller.signal.aborted) return;
+      socket = io(signalingUrl, {
+        autoConnect:false,
+        ...(getSocketTicket ? {transports:["websocket"],upgrade:false,reconnection:false,
+          timeout:8000,forceNew:true,auth:{ticket}} : {}),
+      });
+      socketRef.current = socket;
+      socket.on("connect", () => {
+        setMe(socket.id);
+        if (getSocketTicket) {socket.auth={};capture();}
+      });
+      socket.on("connect_error", () => {
+        if(getSocketTicket) {socket.auth={};finish(false,"setup");}
+      });
+      socket.on("disconnect", () => {
+        setMe("");
+        if (getSocketTicket) {
+          localStream?.getTracks().forEach(track=>track.stop());
+          setStream(null);
         }
-      })
-      .catch(() => { if (!disposed) setMediaError(true); });
+        finish(false,getSocketTicket ? "setup" : null);
+      });
+      socket.on("calluser", ({ callId, signal, from, name: callerName }) => {
+        if (current.current) {
+          socket.emit("endcall", { callId });
+          return;
+        }
+        current.current = { callId, signal, from };
+        setConnectionError(null);
+        setCallEnded(false);
+        setCall({ isReceivedCall: true, from, signal, name: callerName });
+      });
+      socket.on("callaccepted", ({ callId, signal }) => {
+        const active = current.current;
+        if (active?.callId !== callId || !active?.peer || active.answered) return;
+        try {
+          active.answered = true;
+          startTimeout(active, MEDIA_TIMEOUT_MS, "no-media");
+          active.peer.signal(signal);
+          setDialing(false);
+          setCallAccepted(true);
+        } catch {
+          finish(true, "setup");
+        }
+      });
+      socket.on("callended", ({ callId }) => {
+        if (current.current?.callId === callId) finish();
+      });
+      socket.connect();
+      if (!getSocketTicket) capture();
+    };
+    // StrictMode can tear down the first effect before network requests begin.
+    Promise.resolve().then(()=>{
+      if (!disposed) return start();
+      return null;
+    }).catch(()=>{if (!disposed) finish(false,"setup");}).finally(()=>clearTimeout(ticketTimer));
 
     return () => {
       disposed = true;
-      socket.removeAllListeners();
-      socket.disconnect();
+      clearTimeout(ticketTimer);
+      controller.abort();
+      socket?.removeAllListeners();
+      if(socket){socket.auth={};socket.disconnect();}
       socketRef.current = null;
       const active = current.current;
       current.current = null;
@@ -116,10 +144,10 @@ export const LiveCallProvider = ({ children, signalingUrl }) => {
       active?.peer?.destroy();
       localStream?.getTracks().forEach((track) => track.stop());
     };
-  }, [finish, signalingUrl, startTimeout]);
+  }, [finish, signalingUrl, startTimeout, getSocketTicket]);
 
   const createPeer = (active, initiator) => {
-    const peer = new Peer({ initiator, trickle: false, stream });
+    const peer = new Peer({ initiator, trickle: false, stream, ...(relayConfig ? {config:relayConfig} : {}) });
     active.peer = peer;
     startTimeout(active, initiator ? ANSWER_TIMEOUT_MS : MEDIA_TIMEOUT_MS, initiator ? "no-answer" : "no-media");
     peer.on("connect", () => {

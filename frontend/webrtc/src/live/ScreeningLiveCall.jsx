@@ -127,15 +127,70 @@ function CallControls({ stop }) {
   </>;
 }
 
-export default function ScreeningLiveCall({ signalingUrl }) {
-  const [setup, setSetup] = useState(false);
+export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket }) {
+  const [setup, setSetup] = useState(null);
+  const [preparing, setPreparing] = useState(false);
+  const [error, setError] = useState("");
+  const pending=useRef(null);
   const heading = useRef(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  function cancelPending(){
+    const job=pending.current;
+    pending.current=null;
+    if(job){job.abort.abort();clearTimeout(job.timer);}
+  }
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    return cancelPending;
+  }, []);
+  useEffect(()=>{
+    if (!setup?.expiresAt) return undefined;
+    const expire=setTimeout(()=>{
+      setSetup(null);
+      setError("This call setup expired. Start again to check availability.");
+    },Math.max(0,setup.expiresAt-Date.now()));
+    return ()=>clearTimeout(expire);
+  },[setup]);
+  async function start(){
+    if (pending.current || setup) return;
+    setError("");
+    if (!prepareRelay) {setSetup({});return;}
+    const job={abort:new AbortController(),timer:null};
+    pending.current=job;
+    setPreparing(true);
+    const fail=message=>{
+      if(pending.current!==job)return;
+      cancelPending();
+      setPreparing(false);
+      setError(message);
+    };
+    job.timer=setTimeout(()=>fail("The call relay did not respond. Try again."),12000);
+    try{
+      const cfg=await prepareRelay(job.abort.signal);
+      if(pending.current!==job)return;
+      clearTimeout(job.timer);
+      job.timer=setTimeout(()=>{
+        if(pending.current!==job)return;
+        cancelPending();
+        setPreparing(false);
+        if(cfg.expiresAt<=Date.now())setError("This call setup expired. Try again.");
+        else setSetup(cfg);
+      },Math.max(0,cfg.readyAt-Date.now()));
+    } catch (e){
+      if(e?.code==="pilot_at_capacity")fail("The two pilot seats are in use. Try again later.");
+      else if(e?.code==="sign_in_required")fail("Sign in again before starting a call.");
+      else fail("Live calls aren’t available right now. Try again later.");
+    }
+  }
   if (!validSignalingOrigin(signalingUrl)) return null;
   return <>
-    <header className="sr-heading"><p className="sr-kicker">VideoMeet / Private call</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
-    {setup ? <LiveCallProvider signalingUrl={signalingUrl}><CallControls stop={() => setSetup(false)} /></LiveCallProvider>
-      : <><p className="sr-live-status">Your camera and microphone are off until you start setup.</p><button type="button" className="sr-button" onClick={() => setSetup(true)}>Start camera and microphone</button></>}
+    <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
+    {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket}>
+      <CallControls stop={() => setSetup(null)} />
+    </LiveCallProvider>
+      : <><p className="sr-live-status" role="status">{preparing ? "Preparing the call relay. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup."}</p>
+        {error && <p role="alert">{error}</p>}
+        {preparing ? <button type="button" className="sr-button sr-secondary" onClick={()=>{cancelPending();setPreparing(false);}}>Cancel setup</button>
+          : <button type="button" className="sr-button" onClick={start}>Start camera and microphone</button>}</>}
     <p className="sr-auth-sample"><Link to={base + "/room"}>Open the fictional sample instead</Link></p>
   </>;
 }

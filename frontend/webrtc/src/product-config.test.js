@@ -133,3 +133,17 @@ test("signed Netlify mode keeps calls off and never silently falls back to the s
   await expect(loadVideoMeetConfig({origin:"https://deploy-preview-1--videomeeet.netlify.app",fetchImpl,requireNetlifyAuth:true})).rejects.toThrow("VIDEOMEET_ACCOUNTS_UNAVAILABLE");
   expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
+
+test("review build alone and exact signed public relay bootstrap jointly gate live setup",async()=>{
+  const origin=NETLIFY_ACCOUNT_ORIGIN;
+  const setup={mode:"product",callMode:"public-pilot",relayMode:"public-pilot",signal:"fake",
+    signalingOrigin:"https://videomeet-portfolio-accounts.onrender.com",signalingTransport:"websocket-ticket",signupEnabled:true};
+  const fetchImpl=jest.fn(async()=>json(setup));
+  const safe=await loadVideoMeetConfig({origin,fetchImpl,requireNetlifyAuth:true});
+  expect(safe.signupEnabled).toBe(true);
+  expect(safe.liveCallConfig.signalingUrl).toBeNull();
+  const enabled=await loadVideoMeetConfig({origin,fetchImpl,requireNetlifyAuth:true,allowPublicCalling:true});
+  expect(enabled.liveCallConfig).toMatchObject({signalingUrl:setup.signalingOrigin,
+    prepareRelay:expect.any(Function),getSocketTicket:expect.any(Function)});
+  expect(fetchImpl.mock.calls.every(([path])=>path==="/videomeet/config")).toBe(true);
+});

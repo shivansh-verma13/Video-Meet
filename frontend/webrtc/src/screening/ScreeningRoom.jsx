@@ -229,7 +229,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
   const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
   const liveRoom = auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> :
-    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense> :
+    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall {...liveCallConfig} /></Suspense> :
       <><Header eyebrow="VideoMeet / Live call" title="Sign in to join a live call">
         <p>Use a VideoMeet account. You don’t need a Notes account to call.</p>
       </Header><div className="sr-actions"><ButtonLink to={base + "/sign-in"}>Sign in to VideoMeet</ButtonLink>
