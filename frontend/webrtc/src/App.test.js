@@ -11,10 +11,9 @@ const heading = name => screen.getByRole("heading", { level: 1, name });
 
 test("walks the six-screen sample without live media or a Notes account", () => {
   open();
-  expect(heading("The call is only half the work.")).toBeInTheDocument();
-  fireEvent.click(link("Open sample workspace"));
-  expect(heading("Today at Northline")).toBeInTheDocument();
-  fireEvent.click(link("Open meeting room"));
+  expect(heading("Meet on video. See how it works.")).toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
+  fireEvent.click(link("Try a sample meeting"));
   expect(heading("Northline design review")).toBeInTheDocument();
   expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
   fireEvent.click(button("Mic off"));
@@ -48,15 +47,16 @@ test("notes cannot save a draft after changes revoke approval", () => {
   fireEvent.click(button("Approve recap and tasks"));
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Edited after approval." } });
   expect(button("Save to Notes")).toBeDisabled();
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "Notes connection" }));
-  expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Save to Notes" })).not.toBeInTheDocument();
 });
 
 test("sample transcript returns to off when revisiting a call", () => {
   open("/screening/call");
   fireEvent.click(button("Preview consent request"));
   fireEvent.click(link("Leave meeting"));
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "In meeting" }));
+  fireEvent.click(link("Exit sample"));
+  fireEvent.click(link("Try a sample meeting"));
+  fireEvent.click(link("Join meeting"));
   expect(screen.getByText("Sample connected · Transcript off")).toBeVisible();
 });
 
@@ -73,7 +73,8 @@ test("meeting brief and its source expand separately and reset when revisiting t
   expect(citation.closest("details")).toHaveAttribute("open");
   expect(screen.getByText(/Maya Rao · 12 December/)).toBeVisible();
   fireEvent.click(link("Join meeting"));
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Sample screens" })).getByRole("link", { name: "Pre-meeting" }));
+  fireEvent.click(link("Exit sample"));
+  fireEvent.click(link("Try a sample meeting"));
   expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
 });
 
@@ -112,11 +113,24 @@ test("the real account workspace is empty and clearly separate from the sample",
   expect(screen.queryByText("Today at Northline")).not.toBeInTheDocument();
   fireEvent.click(link("Explore the fictional sample"));
   expect(heading("Today at Northline")).toBeVisible();
-  expect(screen.getByRole("navigation", { name: "Sample screens" })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
+  expect(link("Open meeting room")).toBeVisible();
+  expect(link("Exit sample")).toBeVisible();
 });
 
 test("a signed-out session cannot enter the account workspace", () => {
   render(<MemoryRouter initialEntries={["/screening/my-workspace"]}><App productMode authClient={{ initialSession: { authenticated: false } }} /></MemoryRouter>);
   expect(heading("Sign in to VideoMeet")).toBeVisible();
   expect(screen.queryByText("No meetings yet.")).not.toBeInTheDocument();
+});
+
+
+test("the production landing links to genuine account routes and does not present placeholder call controls", () => {
+  render(<MemoryRouter initialEntries={["/screening"]}><App productMode signupEnabled authClient={{ initialSession: { authenticated: false } }} /></MemoryRouter>);
+  const account = within(screen.getByRole("navigation", { name: "VideoMeet account" }));
+  expect(account.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "/screening/sign-up");
+  expect(account.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/screening/sign-in");
+  expect(screen.getByText(/live calling isn’t available/i)).toBeVisible();
+  expect(screen.queryByRole("link", { name: /start a (room|call)|join a live call/i })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Try a sample meeting" })).toHaveAttribute("href", "/screening/room");
 });

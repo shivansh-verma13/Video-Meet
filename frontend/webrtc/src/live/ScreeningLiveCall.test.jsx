@@ -52,7 +52,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 test("default and invalid configurations leave the existing sample untouched", () => {
   render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
-  expect(screen.getByRole("heading", { name: "The call is only half the work." })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Meet on video. See how it works." })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
   expect(capture).not.toHaveBeenCalled();
   expect(mockSockets).toHaveLength(0);

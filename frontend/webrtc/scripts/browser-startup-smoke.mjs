@@ -66,6 +66,19 @@ try {
     await page.getByLabel(/username/i).waitFor();
     assert.ok(requests() > 0);
   });
+  await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/",
+    config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page) => {
+    await page.getByRole("heading", { name: /meet on video/i }).waitFor();
+    const account = page.getByRole("navigation", { name: "VideoMeet account" });
+    assert.equal(await account.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/screening/sign-in");
+    assert.equal(await account.getByRole("link", { name: "Create account" }).getAttribute("href"), "/screening/sign-up");
+    assert.equal(await page.getByRole("link", { name: "Join a live call" }).count(), 0);
+    assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
+    await page.getByRole("link", { name: "Try a sample meeting" }).click();
+    await page.getByRole("heading", { name: "Northline design review" }).waitFor();
+    assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
+    assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
+  });
   const render = "https://videomeet-portfolio-accounts.onrender.com";
   await check({ directory: "vite-build-direct", origin: render, url: render + "/screening/sign-in",
     config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page, requests) => {
@@ -74,7 +87,7 @@ try {
   });
   await check({ directory: "vite-build-fallback", origin: netlify, url: netlify + "/" },
     async (page, requests) => {
-      await page.getByRole("heading", { name: /the call is only half the work/i }).waitFor();
+      await page.getByRole("heading", { name: /meet on video/i }).waitFor();
       await page.getByRole("link", { name: "Create account / Sign in" }).click();
       await page.waitForURL("**/screening/sign-in");
       await page.getByRole("heading", { name: "Create an account or sign in" }).waitFor();

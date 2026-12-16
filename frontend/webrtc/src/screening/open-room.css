@@ -1,0 +1,97 @@
+@font-face {
+  font-family: "VideoMeet Inter";
+  src: url("./open-room-assets/inter-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VideoMeet Inter";
+  src: url("./open-room-assets/inter-bold.ttf") format("truetype");
+  font-weight: 650 900;
+  font-display: swap;
+}
+
+.sr-shell.or-shell {
+  --canvas:#f7f7fb; --surface:#fff; --text:#191a22; --muted:#55596d;
+  --line:#a4adc8; --amber:#233be5; --paper:#e9edff; --ink:#1d2340;
+  --or-wash:#dce2ff; --or-strong:#bac7ff; --or-focus:#7f4200;
+  --or-control:6px; --or-panel:12px;
+  font-family:"VideoMeet Inter",system-ui,sans-serif;
+}
+.or-shell .sr-top,.or-shell .sr-main,.or-shell .sr-footer,.or-sample-strip {
+  width:min(1280px,calc(100% - 2 * clamp(18px,5vw,76px)));
+}
+.or-shell .sr-top {height:auto;min-height:71px;gap:.65rem}
+.or-shell .sr-main {padding-top:clamp(1.4rem,3vw,2.5rem);padding-bottom:2rem;min-height:auto}
+.or-shell .or-brand {letter-spacing:-.065em;font-weight:700}
+.or-brand svg {color:var(--amber);flex:none}
+.or-shell h1 {letter-spacing:-.073em;font-weight:700;line-height:.98}
+.or-shell h1[tabindex="-1"]:focus {outline:none} /* Route announcements are not tab stops. */
+.or-shell :is(a,button,textarea,input,summary):focus-visible,.or-shell .sr-main:focus-visible {outline-color:var(--or-focus)}
+.or-shell .sr-button {background:var(--amber);color:#fff;border-radius:var(--or-control)}
+.or-shell .sr-button:not(:disabled):hover {background:#1b2cb1}
+.or-shell .sr-button.sr-secondary {background:transparent;color:var(--ink);border-color:#8994b9}
+.or-shell .sr-button.sr-secondary:not(:disabled):hover,.or-shell .sr-button.sr-secondary[aria-pressed=true] {background:var(--or-wash);border-color:var(--amber)}
+.or-shell .sr-button:disabled {background:#e5e8f5;color:#545a73}
+.or-shell .sr-button.sr-leave {background:#f9dde0;color:#761f2a;border-color:#cf919b}
+.or-shell .sr-button.sr-leave:not(:disabled):hover {background:#f5cbd1}
+.or-shell .sr-skip {background:var(--amber);color:white}
+.or-shell .sr-account-links {gap:clamp(.5rem,1.3vw,1rem)}
+.or-shell .sr-account-links a {font-weight:650}
+.or-shell .sr-account-links .sr-button {text-decoration:none}
+.or-shell .sr-auth-form input,.or-shell textarea {border-radius:var(--or-control)}
+.or-shell .sr-auth-form input {background:var(--surface)}
+.or-shell .sr-auth-demo {border-radius:var(--or-panel)}
+.or-shell :is(.sr-card,.sr-paper,.sr-brief,.sr-stage) {border-radius:var(--or-panel)}
+.or-shell .sr-paper {border-top-color:var(--amber)}
+.or-shell .sr-paper :is(p,small,.sr-kicker) {color:#36416a}
+.or-shell .sr-brief {background:#eef1ff}
+.or-shell .sr-consent {background:var(--surface)}
+.or-shell .sr-stage {background:var(--ink)}
+.or-shell .sr-toolbar {border-radius:0 0 var(--or-panel) var(--or-panel)}
+.or-shell .sr-stage-call {border-radius:var(--or-panel) var(--or-panel) 0 0}
+.or-shell :is(.sr-stage-chip,.sr-stage-top,.sr-self) {color:#fff!important;background:#1d2340;border-radius:var(--or-control)}
+.or-shell .sr-self {border-color:#8d9ad0}
+.or-shell .sr-stage-top::before {background:#a9c1ff}
+.or-shell .sr-tag {border-radius:var(--or-control)}
+.or-shell .sr-footer {margin-top:1.1rem}
+.or-sample-strip {display:flex;align-items:center;justify-content:space-between;gap:.45rem;min-height:44px;margin-inline:auto;border-bottom:1px solid var(--line);font-size:.81rem;color:var(--muted)}
+.or-sample-strip a {min-height:44px;display:inline-flex;align-items:center;color:var(--ink);white-space:nowrap}
+.or-hero-head {display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr);align-items:end;gap:clamp(1rem,3vw,2.1rem);margin-bottom:clamp(1.25rem,3vw,1.8rem)}
+.or-shell .or-hero-head h1 {font-size:clamp(3.15rem,6.6vw,6.45rem);text-wrap:initial;line-height:.92;margin:0}
+.or-hero-head h1 span {display:block;color:var(--amber)}
+.or-shell .or-hero-head p {font-size:clamp(1rem,1.4vw,1.25rem);max-width:36ch;margin:0 0 .3rem}
+.or-entry {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);background:var(--or-wash);border-radius:var(--or-panel);overflow:hidden}
+.or-entry-copy {padding:clamp(1.2rem,4vw,2.8rem);align-self:center;min-width:0}
+.or-shell .or-entry-copy h2,.or-workroom h2 {font-size:clamp(2rem,4vw,3.25rem);letter-spacing:-.06em;line-height:1.04}
+.or-entry-copy p:not(.or-label) {max-width:49ch}
+.or-shell .or-label {font:700 .75rem/1.35 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#344192}
+.or-actions {display:flex;gap:.65rem;flex-wrap:wrap;margin:1.2rem 0 .9rem}
+.or-entry-account {border-top:1px solid #99a6d0;margin-top:1.1rem;padding-top:.45rem;display:flex;align-items:center;flex-wrap:wrap;gap:0 .8rem;color:#303a60;font-size:.9rem}
+.or-entry-account a {display:inline-flex;min-height:44px;align-items:center;font-weight:700;color:var(--ink)}
+.or-door {background:var(--or-strong);min-height:290px;position:relative}
+.or-door img {display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.or-workroom {display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.28fr);border:1px solid var(--line);border-radius:var(--or-panel);overflow:hidden;background:var(--surface)}
+.or-workroom-details {padding:clamp(1.2rem,4vw,3rem);align-self:center}
+.or-workroom-details :last-child {margin-bottom:0}
+.or-plaque {position:relative;isolation:isolate;overflow:hidden;min-height:242px;background:var(--amber);color:white;padding:clamp(1.2rem,3.8vw,2.6rem);display:grid;align-content:space-between;gap:1rem}
+.or-plaque img {width:95%;height:116%;position:absolute;left:27%;top:-7%;z-index:-1;opacity:.55;pointer-events:none}
+.or-plaque h2 {max-width:15ch;overflow-wrap:anywhere}
+.or-shell .or-plaque :is(.or-label,p) {color:#f1f3ff;margin-bottom:0}
+.or-plaque p {font-size:.86rem}
+.or-followups {margin-top:1.45rem;border-top:1px solid var(--line);padding-top:.9rem}
+.or-followups > a {display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:48rem) {
+  .or-shell .sr-top {min-height:60px}
+  .or-shell .or-brand {font-size:1.26rem;gap:.3rem}
+  .or-brand svg {width:21px}
+  .or-shell .sr-account-links a {font-size:.77rem}
+  .or-shell .sr-account-links .sr-button {padding-inline:.46rem}
+  .or-hero-head,.or-entry,.or-workroom {grid-template-columns:minmax(0,1fr);gap:0}
+  .or-shell .or-hero-head h1 {font-size:clamp(2.65rem,10.5vw,4.25rem);margin-bottom:.75rem}
+  .or-door {min-height:145px}
+  .or-door img {object-position:57% 48%}
+  .or-plaque {min-height:156px;gap:.6rem}
+  .or-plaque h2 {margin-bottom:.25rem}
+  .or-shell .sr-stage-call,.or-shell .sr-stage-room {aspect-ratio:16/9}
+}
