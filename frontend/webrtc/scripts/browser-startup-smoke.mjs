@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { extname, resolve, sep } from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(resolve(process.env.RUNNER_TEMP, "videomeet-browser/node_modules/playwright"));
+const browser = await chromium.launch();
+const netlify = "https://videomeeet.netlify.app";
+const pages = "https://shivansh-verma13.github.io";
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+  ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg", ".woff2": "font/woff2" };
+
+async function check({ directory, origin, url, config }, perform) {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  const errors = [];
+  let requests = 0;
+  const root = resolve(directory);
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", async route => {
+    const request = new URL(route.request().url());
+    // Serve the real built bundle under a first-party origin without making a hosted request.
+    if (request.origin !== origin) return route.abort();
+    if (request.pathname === "/videomeet/config") {
+      requests++;
+      const response = config?.(requests);
+      return response ? route.fulfill({ json: response }) : route.fulfill({ status: 503, body: "Waking up" });
+    }
+    if (request.pathname === "/auth/session") return route.fulfill({ json: { authenticated: false } });
+    const localPath = request.pathname.replace(/^\/Video-Meet(?=\/)/, "");
+    const extension = extname(localPath);
+    const file = extension ? resolve(root, "." + localPath) : resolve(root, "index.html");
+    if (!file.startsWith(root + sep)) return route.fulfill({ status: 404 });
+    try {
+      return await route.fulfill({ contentType: mime[extname(file)] || "application/octet-stream", body: await readFile(file) });
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      return route.fulfill({ status: 404 });
+    }
+  });
+  try {
+    await page.goto(url);
+    await perform(page, () => requests);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/screening/sign-in" },
+    async (page, requests) => {
+      const retry = page.getByRole("button", { name: "Retry connection" });
+      await retry.waitFor();
+      const attempts = requests();
+      await retry.click();
+      await retry.waitFor();
+      assert.ok(requests() > attempts, "retry must fetch config again");
+      await page.getByRole("button", { name: "Open sample" }).click();
+      await page.waitForURL("**/screening/room");
+      await page.getByRole("heading").first().waitFor();
+    });
+  await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/screening/sign-in",
+    config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page, requests) => {
+    await page.getByLabel(/username/i).waitFor();
+    assert.ok(requests() > 0);
+  });
+  await check({ directory: "vite-build-fallback", origin: netlify, url: netlify + "/" },
+    async (page, requests) => {
+      await page.getByRole("heading", { name: /the call is only half the work/i }).waitFor();
+      await page.locator('a[href="https://videomeet-portfolio-accounts.onrender.com/screening/sign-in"]').first().waitFor();
+      assert.equal(requests(), 0);
+    });
+  await check({ directory: "vite-build-pages", origin: pages, url: pages + "/Video-Meet/#/screening/room" },
+    async (page, requests) => {
+      await page.getByRole("heading").first().waitFor();
+      assert.match(page.url(), /#\/screening\/room$/);
+      assert.equal(requests(), 0);
+    });
+  console.log("Browser startup passed: account retry/sample, account form, Netlify fallback, GitHub Pages.");
+} finally {
+  await browser.close();
+}
