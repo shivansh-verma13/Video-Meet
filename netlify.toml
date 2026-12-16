@@ -1,16 +1,34 @@
 [build]
   base = "frontend/webrtc"
-  command = "npm ci --include=dev --no-audit && npm run build:vite -- --base=/"
+  command = "unset VIDEOMEET_NETLIFY_PROXY_SECRET; npm ci --ignore-scripts --include=dev --no-audit && npm run build:vite -- --base=/"
   publish = "vite-build"
 
 [build.environment]
   NODE_VERSION = "24.24.0"
+  NPM_FLAGS = "--ignore-scripts"
+  NPM_CONFIG_IGNORE_SCRIPTS = "true"
   VITE_PUBLIC_PORTFOLIO = "true"
   VITE_PORTFOLIO_BROWSER_ROUTING = "true"
   VITE_PORTFOLIO_LIVE_URL = ""
   VITE_PORTFOLIO_SIGNIN_URL = "https://videomeet-portfolio-accounts.onrender.com/screening/sign-in"
 
-# Rewrite only known SPA URLs. Keep nonexistent assets and backend paths real 404s.
+# The signer name is public; Netlify injects its value at the edge. Non-production
+# hosts cannot match these source domains. Render separately verifies production JWS.
+[[redirects]]
+  from = "https://videomeeet.netlify.app/videomeet/config"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/videomeet/config"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/auth/*"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/auth/:splat"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+# Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"
   to = "/index.html"

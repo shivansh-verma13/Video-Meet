@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App.jsx";
-import { loadVideoMeetConfig } from "./product-config.js";
+import { loadVideoMeetConfig, NETLIFY_ACCOUNT_ORIGIN } from "./product-config.js";
 
 const origin = "https://videomeet.example.invalid";
 const json = (data, status = 200) => ({
@@ -119,4 +119,17 @@ test("static portfolio sign-in never renders a password field, even if passed pr
   expect(screen.getByText(/Public sign-in isn’t available/)).toBeVisible();
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   expect(screen.getByRole("link",{name:"Try a sample meeting"})).toBeVisible();
+});
+
+test("signed Netlify mode keeps calls off and never silently falls back to the sample", async () => {
+  const origin = NETLIFY_ACCOUNT_ORIGIN;
+  const valid = {mode:"product",callMode:"off",signupEnabled:true,accountDeletionEnabled:true};
+  const fetchImpl = jest.fn().mockResolvedValue(json(valid));
+  const cfg = await loadVideoMeetConfig({origin, fetchImpl, requireNetlifyAuth:true});
+  expect(cfg).toMatchObject({productMode:true,liveCallConfig:{signalingUrl:null},signupEnabled:true,accountDeletionEnabled:true});
+  expect(fetchImpl).toHaveBeenCalledWith("/videomeet/config",expect.objectContaining({credentials:"same-origin",redirect:"error",cache:"no-store"}));
+  await expect(loadVideoMeetConfig({origin,fetchImpl:async()=>({ok:false}),requireNetlifyAuth:true})).rejects.toThrow("VIDEOMEET_ACCOUNTS_UNAVAILABLE");
+  await expect(loadVideoMeetConfig({origin,fetchImpl:async()=>json({...valid,callMode:"public-pilot"}),requireNetlifyAuth:true})).rejects.toThrow("VIDEOMEET_ACCOUNTS_UNAVAILABLE");
+  await expect(loadVideoMeetConfig({origin:"https://deploy-preview-1--videomeeet.netlify.app",fetchImpl,requireNetlifyAuth:true})).rejects.toThrow("VIDEOMEET_ACCOUNTS_UNAVAILABLE");
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
