@@ -10,6 +10,10 @@ export default defineConfig({
       const tags = [{tag:"meta",attrs:{name:"videomeet-portfolio",content:"true"}}];
       if (process.env.VITE_PORTFOLIO_BROWSER_ROUTING === "true") {
         tags.push({tag:"meta",attrs:{name:"videomeet-portfolio-browser-router",content:"true"}});
+        if (process.env.NETLIFY === "true" && process.env.CONTEXT === "production" &&
+            process.env.VITE_VIDEOMEET_NETLIFY_AUTH === "true") {
+          tags.push({tag:"meta",attrs:{name:"videomeet-netlify-auth",content:"true"}});
+        }
       }
       for (const [name, value] of [
         ["videomeet-public-live",process.env.VITE_PORTFOLIO_LIVE_URL],
