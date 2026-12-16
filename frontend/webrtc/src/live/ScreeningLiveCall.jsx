@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom";
 import { observeVideoFrame } from "./observeVideoFrame";
 import { base } from "../screening/fixtures";
+import { LoadingMark } from "../screening/LoadingStatus.jsx";
 import { validSignalingOrigin } from "./live-config";
 import { LiveCallContext, LiveCallProvider } from "./LiveCallProvider";
 
@@ -74,6 +75,8 @@ function CallControls({ stop }) {
     dialing ? "Calling. Waiting for an answer." : isIncoming ? "Incoming call." :
     !stream ? "Waiting for camera and microphone access." : !me ? "Connecting to the call server." :
     callEnded ? "Call ended. You can call again." : "Ready to call.";
+  const loadingCall = !mediaError && !connectionError && !remotePlaying &&
+    Boolean(callAccepted || answering || dialing || (!isIncoming && (!stream || !me)));
   function toggle(kind, disabled, setDisabled) {
     const tracks = kind === "audio" ? stream?.getAudioTracks() : stream?.getVideoTracks();
     if (!tracks?.length) return;
@@ -81,19 +84,23 @@ function CallControls({ stop }) {
     setDisabled(!disabled);
   }
   return <>
-    <p role="status" className="sr-live-status">{state}</p>
-    {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
     <div className="sr-grid sr-call sr-live-grid">
       <section className="sr-live-room" aria-label="Video stage">
-        <div className="sr-live-canvas" data-remote-ready={remotePlaying ? "yes" : "no"}>
-          {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? "Other participant" : "Waiting for participant video"} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
-          {!remotePlaying && <div className="sr-live-holding">
-            <p className="sr-kicker">VideoMeet</p>
-            <p className="sr-live-holding-title">{callAccepted ? "Waiting for the first frame" : isIncoming ? "Someone is calling" : dialing ? "Calling participant" : "Your live stage"}</p>
-            <p>{callAccepted ? "Their video will appear here." : isIncoming ? "Answer below when you’re ready." : dialing ? "You’ll see them here when they answer." : "Place a call when you’re ready."}</p>
-          </div>}
-          <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
+        <div className="vm-live-stage">
+          <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "")} data-remote-ready={remotePlaying ? "yes" : "no"}>
+            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? "Other participant" : "Waiting for participant video"} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
+            {!remotePlaying && !loadingCall && <div className="sr-live-holding">
+              <p className="sr-kicker">VideoMeet</p>
+              <p className="sr-live-holding-title">{callAccepted ? "Waiting for the first frame" : isIncoming ? "Someone is calling" : dialing ? "Calling participant" : "Your live stage"}</p>
+              <p>{callAccepted ? "Their video will appear here." : isIncoming ? "Answer below when you’re ready." : dialing ? "You’ll see them here when they answer." : "Place a call when you’re ready."}</p>
+            </div>}
+            <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
+          </div>
+          <p role="status" className={loadingCall ? "sr-live-status vm-live-connecting" : "sr-live-status"}>
+            {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
+          </p>
         </div>
+        {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
         <div className="sr-controls sr-toolbar sr-live-toolbar" role="group" aria-label="Live call controls">
           <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}>{muted ? "Unmute microphone" : "Mute microphone"}</button>
           <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}>{cameraOff ? "Turn on camera" : "Turn off camera"}</button>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { base, decisions, defaultRecap, sampleNotePath, source, recordSource } from "./fixtures.js";
 import "./screening.css";
@@ -8,6 +8,7 @@ import VideoMeetSignIn, { useVideoMeetSession } from "./VideoMeetSignIn.jsx";
 import { createSampleVideoMeetAuth } from "./videoMeetAuth.js";
 import { validSignalingOrigin } from "../live/live-config";
 import sampleMaya from "./sample-maya.webp";
+import { InlineLoading } from "./LoadingStatus.jsx";
 
 const ScreeningLiveCall = lazy(() => import("../live/ScreeningLiveCall"));
 
@@ -26,9 +27,20 @@ function Evidence() {
 }
 function Stage({ context, camera }) {
   const active = context === "call";
+  const image = useRef(null);
+  const [imageState, setImageState] = useState("loading");
+  useLayoutEffect(() => {
+    const node = image.current;
+    if (node?.complete) setImageState(node.naturalWidth > 0 ? "ready" : "unavailable");
+  }, []);
   const labels = { room: "Maya Rao · Northline", call: "Maya Rao · Sample still" };
-  return <figure className={"sr-stage sr-stage-" + context}>
-    <img src={sampleMaya} alt="Illustrative still of Maya Rao in the fictional Northline meeting" />
+  return <figure className={"sr-stage sr-stage-" + context} data-sample-image={imageState}>
+    <img ref={image} src={sampleMaya} width="1400" height="933" alt="Illustrative still of Maya Rao in the fictional Northline meeting"
+      onLoad={() => setImageState("ready")} onError={() => setImageState("unavailable")} />
+    {imageState !== "ready" && <div className="vm-sample-image-status">
+      {imageState === "loading" ? <InlineLoading>Loading sample image…</InlineLoading> :
+        <p role="status" className="vm-sample-image-error">Sample image unavailable. You can still use this demo.</p>}
+    </div>}
     {context === "room" && <span className="sr-stage-top">Maya is in the sample room</span>}
     <figcaption className="sr-stage-chip">{labels[context]}</figcaption>
     {active && <span className="sr-self">You · Camera {camera ? "on (simulated)" : "off"}</span>}
@@ -216,8 +228,8 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const accountWorkspace = productMode && !client.preview && !portfolio;
   const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
   const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
-  const liveRoom = auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> :
-    signedIn ? <Suspense fallback={<p role="status">Opening live call…</p>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense> :
+  const liveRoom = auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> :
+    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall signalingUrl={liveCallConfig.signalingUrl} /></Suspense> :
       <><Header eyebrow="VideoMeet / Live call" title="Sign in to join a live call">
         <p>Use a VideoMeet account. You don’t need a Notes account to call.</p>
       </Header><div className="sr-actions"><ButtonLink to={base + "/sign-in"}>Sign in to VideoMeet</ButtonLink>
@@ -270,7 +282,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
-        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <p role="status">Checking your VideoMeet session…</p> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} /> : <Navigate to={base + "/sign-in"} replace />} />}
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
