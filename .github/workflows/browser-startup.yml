@@ -1,9 +1,7 @@
 name: Browser startup smoke
 on:
   pull_request:
-    paths:
-      - 'frontend/webrtc/**'
-      - '.github/workflows/browser-startup.yml'
+    branches: [master]
 permissions:
   contents: read
 jobs:
