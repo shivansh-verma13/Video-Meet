@@ -24,7 +24,7 @@ async function check({ directory, origin, url, config }, perform) {
     if (request.origin !== origin) return route.abort();
     if (request.pathname === "/videomeet/config") {
       requests++;
-      const response = config?.(requests);
+      const response = await config?.(requests);
       return response ? route.fulfill({ json: response }) : route.fulfill({ status: 503, body: "Waking up" });
     }
     if (request.pathname === "/auth/session") return route.fulfill({ json: { authenticated: false } });
@@ -57,7 +57,7 @@ try {
       await retry.click();
       await retry.waitFor();
       assert.ok(requests() > attempts, "retry must fetch config again");
-      await page.getByRole("button", { name: "Open sample" }).click();
+      await page.getByRole("link", { name: "Open sample" }).click();
       await page.waitForURL("**/screening/room");
       await page.getByRole("heading").first().waitFor();
     });
@@ -66,10 +66,24 @@ try {
     await page.getByLabel(/username/i).waitFor();
     assert.ok(requests() > 0);
   });
+  let releaseConfig;
+  const coldConfig = new Promise(resolve => { releaseConfig = resolve; });
+  await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/", config: () => coldConfig },
+    async (page, requests) => {
+      try {
+        await page.getByRole("heading", { name: /meet on video/i }).waitFor({ timeout: 3000 });
+        assert.ok(requests() > 0, "account bootstrap still starts in the background");
+        assert.equal(await page.getByText("Connecting to VideoMeet accounts…").count(), 0);
+        await page.getByRole("link", { name: "Try a sample meeting" }).click();
+        await page.getByRole("heading", { name: "Northline design review" }).waitFor({ timeout: 3000 });
+        assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
+      } finally { releaseConfig(null); }
+    });
   await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/",
     config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page) => {
     await page.getByRole("heading", { name: /meet on video/i }).waitFor();
     const account = page.getByRole("navigation", { name: "VideoMeet account" });
+    await account.getByRole("link", { name: "Sign in" }).waitFor();
     assert.equal(await account.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/screening/sign-in");
     assert.equal(await account.getByRole("link", { name: "Create account" }).getAttribute("href"), "/screening/sign-up");
     assert.equal(await page.getByRole("link", { name: "Join a live call" }).count(), 0);
