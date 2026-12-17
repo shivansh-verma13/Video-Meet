@@ -36,7 +36,7 @@ test("no recognition without both participants or on-device speech support",asyn
   assert.equal(f.current(),undefined);
   const g=fixture(); g.Recognition.available=async()=> "downloadable";
   assert.equal(await g.start(),false);
-  assert.deepEqual(g.states,["local_speech_unavailable"]);
+  assert.deepEqual(g.states,["local_pack_cannot_install"]);
 });
 test("only final local text uses a fresh consent check and expiry stops capture",async()=>{
   const f=fixture();

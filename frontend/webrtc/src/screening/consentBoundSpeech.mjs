@@ -89,8 +89,9 @@ export function createConsentBoundSpeech({
           track.enabled !== true || track.muted || track.readyState !== "live") return false;
       const ticket = version;
       preparing = {roomId,epoch,track};
-      if (!await capture.prepare(lang)) {
-        if (version === ticket) { preparing = null; onStatus("local_speech_unavailable"); }
+      const readiness=await capture.inspect(lang);
+      if (readiness!=="local_speech_ready") {
+        if (version === ticket) { preparing = null; onStatus(readiness); }
         return false;
       }
       if (version !== ticket) return false;
@@ -118,6 +119,7 @@ export function createConsentBoundSpeech({
           granted !== true || !current(active))) stop("consent_or_track_changed");
       else if (preparing && (granted !== true || !same(preparing,{roomId,epoch}) || preparing.track !== track)) stop();
     },
+    installPack: lang=>capture.installPack(lang),
     stop,
   };
 }
