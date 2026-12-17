@@ -32,16 +32,29 @@ export function mountLoopbackSpeechPanel(container, options = {}) {
   const ask = append("button", form, "Ask");
   const results = append("div", panel);
   results.setAttribute("aria-live", "polite");
+  const recap = append("section", panel);
+  append("h3", recap, "Keep a fictional recap");
+  append("p", recap, "Both participants must approve keeping a recap for up to 24 hours. This does not save to Notes.");
+  const approveRetention = append("button", recap, "Approve 24-hour recap retention");
+  const recapStatus = append("p", recap);
+  recapStatus.setAttribute("role", "status");
+  let approved = false;
   let busy = false, closed = false, receipt = null, localScope = null, stream, answers;
 
   function clear() { results.replaceChildren(); }
   function sync() {
     const current = review.current();
-    if (!sameCall(localScope, current) || !current?.consented) { receipt = null; clear(); }
+    if (!sameCall(localScope, current) || !current?.consented) {
+      receipt = null;
+      approved = false;
+      recapStatus.textContent = "";
+      clear();
+    }
     localScope = current;
     consent.textContent = current?.granted ? "Withdraw transcript consent" : "Allow fictional transcript";
     consent.disabled = busy || !current;
     refresh.disabled = busy;
+    approveRetention.disabled = busy || !current?.consented || approved;
     add.disabled = busy || !current?.consented || !!receipt;
     input.disabled = ask.disabled = busy || !current?.consented || !receipt;
   }
@@ -76,6 +89,15 @@ export function mountLoopbackSpeechPanel(container, options = {}) {
       : "Consent withdrawn. The fictional transcript was cleared.";
     if (!updated && state.granted) status.textContent =
       "Withdrawal wasn’t confirmed. Check call status and try again.";
+  }));
+  approveRetention.addEventListener("click", () => run(async () => {
+    const state = review.current();
+    if (!state?.consented || approved) return;
+    const result = await review.approveRecapRetention(state);
+    if (closed) return;
+    approved = !!result;
+    if (approved) recapStatus.textContent = "Your approval was recorded. This does not create a recap.";
+    else status.textContent = "Recap approval wasn’t confirmed. Check call status.";
   }));
   add.addEventListener("click", () => run(async () => {
     const state = await review.refresh();

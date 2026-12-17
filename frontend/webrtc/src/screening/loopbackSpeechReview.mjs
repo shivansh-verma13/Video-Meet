@@ -34,6 +34,7 @@ export function createLoopbackSpeechReview({
 
   async function control(path, data) {
     if (closed || inFlight) return null;
+    const prior = scope;
     retire();
     const controller = new AbortController();
     inFlight = controller;
@@ -42,6 +43,11 @@ export function createLoopbackSpeechReview({
       const response = await write(path, data, controller.signal);
       if (!response.ok || !isCurrent()) return null;
       const result = await response.json();
+      if (path === "recap-consent") {
+        if (!isCurrent() || result?.approved !== true || result.retentionHours !== 24) return null;
+        scope = prior;
+        return { retentionHours: result.retentionHours };
+      }
       if (!isCurrent() || result?.fictional !== true || !id(result.roomId) || !id(result.epoch) ||
           typeof result.granted !== "boolean" || typeof result.consented !== "boolean" ||
           (result.consented && !result.granted) ||
@@ -65,6 +71,12 @@ export function createLoopbackSpeechReview({
       if (!scope || expected?.roomId !== scope.roomId || expected?.epoch !== scope.epoch ||
           typeof granted !== "boolean") return Promise.resolve(null);
       return control("consent", { roomId: scope.roomId, epoch: scope.epoch, granted });
+    },
+    approveRecapRetention(expected) {
+      if (!scope?.consented || expected?.roomId !== scope.roomId || expected?.epoch !== scope.epoch) {
+        return Promise.resolve(null);
+      }
+      return control("recap-consent", { roomId: scope.roomId, epoch: scope.epoch, approveRetention: true });
     },
     openSpeech: onReceipt => bridge.open(onReceipt),
     openAnswer: () => bridge.openAnswer(),
