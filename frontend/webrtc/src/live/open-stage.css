@@ -1,0 +1,118 @@
+.sr-shell--live {
+  --vm-stage-ink: #121517;
+  --vm-stage-divider: #38414c;
+  --vm-stage-dock-reserve: 6rem;
+}
+.sr-shell--live:has(.vm-open-stage) {
+  background: var(--vm-stage-ink);
+  padding-bottom: var(--vm-stage-dock-reserve);
+}
+.sr-shell--live:has(.vm-open-stage) .sr-heading p { margin-block: .35rem 0; }
+/* The tiny icon repeats the Open Room doorway mark without the landing artwork. */
+.sr-shell--live:has(.vm-open-stage) .sr-top .sr-brand i {
+  border: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 27' fill='none' stroke='%23aebfff' stroke-width='2'%3E%3Cpath d='M3 24V3h17v21M7 24V6l12-3v21M2 24h22M13 14h2'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.sr-shell--live:has(.vm-open-stage) .sr-top .sr-brand i::after { display: none; }
+.vm-open-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 27%);
+  gap: 1rem;
+  align-items: start;
+  padding-bottom: var(--vm-consent-height, 0px);
+}
+.vm-open-stage--busy:not(.vm-open-stage--transcript) { grid-template-columns: minmax(0, 1fr); }
+.vm-open-stage .sr-live-canvas {
+  border-radius: .75rem;
+  background: #1a2028;
+  border-color: var(--vm-stage-divider);
+  min-height: 12rem;
+  max-height: max(12rem, calc(100svh - 24rem));
+}
+.vm-open-stage .sr-live-feed--self {
+  inset: .7rem .7rem auto auto;
+  border-radius: .65rem;
+  background: #242f41;
+  width: clamp(5.5rem, 19%, 11.25rem);
+}
+.vm-open-stage .sr-live-feed--remote video { background: #1a2028; transform: none; }
+.vm-open-stage .sr-live-feed video { object-fit: contain; }
+.vm-open-stage .sr-live-canvas[data-remote-ready="yes"] .sr-live-feed--remote video { object-fit: contain; }
+.vm-open-stage .sr-live-feed-label { background: #1b2129; color: #f4f1e9; border-radius: .3rem; }
+.vm-open-stage .sr-live-camera-off { background: #242f41; }
+.vm-open-stage .vm-stage-self-pinned .sr-live-feed--self {
+  inset: 0; z-index: 0; width: 100%; height: 100%; border: 0; border-radius: 0;
+}
+.vm-open-stage .vm-stage-self-pinned .sr-live-feed--self .sr-live-feed-label { inset: auto auto .45rem .45rem; }
+.vm-open-stage .vm-stage-self-pinned .sr-live-feed--remote {
+  z-index: 2; inset: .7rem .7rem auto auto; width: clamp(5.5rem, 19%, 11.25rem);
+  aspect-ratio: 4 / 3; border: 1px solid var(--vm-stage-divider); border-radius: .65rem;
+}
+.vm-stage-pin {
+  position: absolute; z-index: 4; top: calc(.7rem + clamp(5.5rem, 19cqi, 11.25rem) * .75 - 2.9rem); right: .85rem;
+  background: var(--vm-stage-ink); padding: .25rem .45rem; font-size: .7rem; min-height: 44px; min-width: 44px;
+}
+.vm-open-stage .sr-live-canvas { container-type: inline-size; }
+.vm-stage-self-pinned .vm-stage-pin { top: auto; bottom: .65rem; }
+.vm-open-stage .sr-live-status { margin-block: .55rem; }
+.vm-open-stage .vm-live-canvas--connecting::after, .vm-open-stage .vm-live-canvas--connecting::before { display: none; }
+.vm-open-stage .sr-live-holding { padding-right: 29%; }
+.vm-open-stage .sr-live-connect { border-radius: .75rem; }
+.vm-open-stage .vm-stage-dock {
+  position: fixed; z-index: 10; inset: auto 0 0; margin: 0;
+  background: var(--vm-stage-ink); border: 0; border-top: 1px solid var(--vm-stage-divider);
+  display: flex; justify-content: center; gap: .5rem;
+  padding: .6rem max(.5rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+}
+.vm-stage-dock .sr-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  border-radius: .55rem; background: #232832; color: #f4f1e9; border: 1px solid #435065; min-height: 44px;
+}
+.vm-stage-dock .sr-button[aria-pressed="true"], .vm-stage-dock .sr-button[aria-expanded="true"], .vm-stage-primary {
+  background: #283758; color: #e3eaff; border: 1px solid #6078b2;
+}
+.vm-stage-dock .sr-leave { margin-left: 0; background: #f4b4a4; color: #271611; border-color: #f4b4a4; }
+.vm-stage-dock svg { flex: 0 0 auto; }
+.vm-stage-transcript, .vm-stage-consent, .vm-stage-caption {
+  background: #1a2028; border: 1px solid var(--vm-stage-divider); border-radius: .7rem; padding: .75rem;
+}
+.vm-stage-transcript { max-height: max(13rem, calc(100svh - 17rem)); overflow: auto; }
+.vm-stage-drawer-heading, .vm-stage-consent, .vm-stage-consent > div:last-child {
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+}
+.vm-stage-transcript h2, .vm-stage-transcript p, .vm-stage-caption p, .vm-stage-consent p { margin: 0; }
+.vm-stage-transcript ol { padding: 0; list-style: none; }
+.vm-stage-transcript li + li { margin-top: .8rem; }
+.vm-stage-transcript li span { margin-inline-start: .5rem; color: #bacaff; }
+.vm-stage-caption strong { color: #bacaff; }
+.vm-stage-consent {
+  position: fixed; z-index: 9;
+  inset: auto max(1rem, calc((100vw - 90rem) / 2)) calc(var(--vm-dock-height, 4rem) + .4rem);
+  max-height: max(5rem, calc(100dvh - var(--vm-dock-height, 4rem) - 1rem));
+  overflow: auto;
+  margin: 0; background: #1a2331; border-color: #495c7e;
+}
+.vm-stage-consent .sr-button { min-height: 44px; }
+.vm-stage-consent > div:last-child { justify-content: flex-start; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .sr-shell--live { --vm-stage-dock-reserve: 8.5rem; }
+  .vm-open-stage, .vm-open-stage--transcript { grid-template-columns: minmax(0, 1fr); }
+  .vm-open-stage .sr-live-canvas { aspect-ratio: 4 / 3; max-height: max(12rem, calc(100svh - 17rem)); }
+  .vm-open-stage--transcript .sr-live-canvas { max-height: 32svh; }
+  .vm-stage-consent {
+    left: max(.55rem, env(safe-area-inset-left)); right: max(.55rem, env(safe-area-inset-right));
+    align-items: flex-start; flex-direction: column;
+    max-height: min(13rem, 41dvh);
+  }
+  .vm-stage-transcript {
+    position: fixed; z-index: 8; inset: auto max(.55rem, env(safe-area-inset-right))
+      calc(var(--vm-dock-height, 7rem) + var(--vm-consent-height, 0px) + .8rem) max(.55rem, env(safe-area-inset-left));
+    max-height: min(44dvh, calc(100dvh - var(--vm-dock-height, 7rem) - var(--vm-consent-height, 0px) - 1.2rem));
+    min-height: 0;
+    border-radius: .8rem .8rem .45rem .45rem;
+  }
+  .vm-stage-dock .sr-button { padding: .25rem .4rem; font-size: clamp(.69rem, 2.55vw, .9rem); }
+  .vm-stage-dock svg { width: 1rem; height: 1rem; }
+}

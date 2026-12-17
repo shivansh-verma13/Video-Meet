@@ -104,9 +104,10 @@ function Call({ controls, consent, setConsent }) {
   </div></>;
 }
 function Record({ draft, edit, approve, approval, selected, toggle, exportUnavailable }) {
+  const { state } = useLocation();
   return <><Header eyebrow="Northline design review / After the call" title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
     <section className="sr-section"><span className="sr-tag">Sample AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
-      <details className="sr-brief"><summary>View supporting transcript · {recordSource.timestamp}</summary><p>Maya: “Let’s use the courtyard photo. {recordSource.text}”</p></details>
+      <details className="sr-brief" open={state?.showSampleSource === true || undefined}><summary>View supporting transcript · {recordSource.timestamp}</summary><p>Maya: “Let’s use the courtyard photo. {recordSource.text}”</p></details>
       <fieldset><legend>Follow-up tasks</legend>{decisions.map(x => <label key={x.id} className="sr-check"><input type="checkbox" checked={selected.includes(x.id)} onChange={() => toggle(x.id)} />{x.text}</label>)}</fieldset>
       <div className="sr-actions"><button type="button" className="sr-button" onClick={approve} disabled={!draft.trim() || Boolean(approval)}>{approval ? "Recap approved" : "Approve recap and tasks"}</button>
       {exportUnavailable ? <button type="button" className="sr-button" disabled>Notes export unavailable</button> : approval ? <ButtonLink to={base + "/notes"} secondary>Save to Notes</ButtonLink> : <button type="button" className="sr-button" disabled>Save to Notes</button>}</div>

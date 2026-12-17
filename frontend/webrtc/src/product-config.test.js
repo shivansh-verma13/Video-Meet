@@ -23,8 +23,8 @@ test("offline or unconfigured builds leave all real clients off", async () => {
 
 test("the actual home route leads to the sample without contacting legacy calling services", () => {
   render(<MemoryRouter initialEntries={["/"]}><App /></MemoryRouter>);
-  expect(screen.getByRole("heading", { name: "Meet on video. See how it works." })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "A meeting you can actually use afterward." })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /start a room|join a live call/i })).not.toBeInTheDocument();
 });
 
 test("product routes require same-origin VideoMeet signup before camera setup and do not require Notes", async () => {
@@ -39,7 +39,7 @@ test("product routes require same-origin VideoMeet signup before camera setup an
     credentials: "same-origin", cache: "no-store", redirect: "error",
   }));
   render(<MemoryRouter initialEntries={["/"]}><App {...props} /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("link", { name: "Join a live call" }));
+  fireEvent.click(screen.getByRole("link", { name: "Start a room" }));
   expect(await screen.findByRole("heading", { name: "Sign in to join a live call" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Start camera and microphone" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "Sign in to VideoMeet" }));
@@ -72,8 +72,8 @@ test("auth-only product keeps real sign-in and never mounts live capture", async
   Object.defineProperty(navigator,"mediaDevices",{value:{getUserMedia:capture},configurable:true});
   try {
     render(<MemoryRouter initialEntries={["/screening/live"]}><App {...props}/></MemoryRouter>);
-    await screen.findByRole("heading",{name:"Meet on video. See how it works."});
-    expect(screen.queryByRole("link",{name:"Join a live call"})).not.toBeInTheDocument();
+    await screen.findByRole("heading",{name:"A meeting you can actually use afterward."});
+    expect(screen.queryByRole("link",{name:/start a room|join a live call/i})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link",{name:"Sign in"}));
     await waitFor(() => expect(screen.getByRole("button",{name:"Sign in to VideoMeet"})).toBeEnabled());
     expect(screen.queryByRole("link",{name:"Create a VideoMeet account"})).not.toBeInTheDocument();

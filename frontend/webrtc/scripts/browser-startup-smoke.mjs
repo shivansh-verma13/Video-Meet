@@ -86,24 +86,24 @@ try {
   await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/", config: () => coldConfig },
     async (page, requests) => {
       try {
-        await page.getByRole("heading", { name: /meet on video/i }).waitFor({ timeout: 3000 });
+        await page.getByRole("heading", { name: /a meeting you can actually use/i }).waitFor({ timeout: 3000 });
         assert.ok(requests() > 0, "account bootstrap still starts in the background");
         assert.equal(await page.getByText("Connecting to VideoMeet accounts…").count(), 0);
-        await page.getByRole("link", { name: "Try a sample meeting" }).click();
+        await page.getByRole("link", { name: "Explore the sample" }).click();
         await page.getByRole("heading", { name: "Northline design review" }).waitFor({ timeout: 3000 });
         assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
       } finally { releaseConfig(null); }
     });
   await check({ directory: "vite-build-auth", origin: netlify, url: netlify + "/",
     config: () => ({ mode: "product", callMode: "off", signupEnabled: true }) }, async (page) => {
-    await page.getByRole("heading", { name: /meet on video/i }).waitFor();
+    await page.getByRole("heading", { name: /a meeting you can actually use/i }).waitFor();
     const account = page.getByRole("navigation", { name: "VideoMeet account" });
     await account.getByRole("link", { name: "Sign in" }).waitFor();
     assert.equal(await account.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/screening/sign-in");
     assert.equal(await account.getByRole("link", { name: "Create account" }).getAttribute("href"), "/screening/sign-up");
-    assert.equal(await page.getByRole("link", { name: "Join a live call" }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: /start a room|join a live call/i }).count(), 0);
     assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
-    await page.getByRole("link", { name: "Try a sample meeting" }).click();
+    await page.getByRole("link", { name: "Explore the sample" }).click();
     await page.getByRole("heading", { name: "Northline design review" }).waitFor();
     assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
     assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
@@ -116,7 +116,7 @@ try {
   });
   await check({ directory: "vite-build-fallback", origin: netlify, url: netlify + "/" },
     async (page, requests) => {
-      await page.getByRole("heading", { name: /meet on video/i }).waitFor();
+      await page.getByRole("heading", { name: /a meeting you can actually use/i }).waitFor();
       await page.getByRole("link", { name: "Create account / Sign in" }).click();
       await page.waitForURL("**/screening/sign-in");
       await page.getByRole("heading", { name: "Create an account or sign in" }).waitFor();
@@ -138,9 +138,9 @@ try {
     sampleImage: () => delayedImage.promise, viewport: { width: 390, height: 844 }, reducedMotion: "reduce",
   }, async page => {
     try {
-      await page.getByRole("heading", { name: /meet on video/i }).waitFor();
+      await page.getByRole("heading", { name: /a meeting you can actually use/i }).waitFor();
       assert.equal(await page.locator(".vm-inline-loading").count(), 0);
-      await page.getByRole("link", { name: "Try a sample meeting" }).click();
+      await page.getByRole("link", { name: "Explore the sample" }).click();
       const pending = page.getByRole("status").filter({ hasText: "Loading sample image…" });
       await pending.waitFor();
       const join = page.getByRole("link", { name: "Join meeting" });

@@ -1,10 +1,37 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useId, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { observeVideoFrame } from "./observeVideoFrame";
 import { base } from "../screening/fixtures";
 import { LoadingMark } from "../screening/LoadingStatus.jsx";
 import { validSignalingOrigin } from "./live-config";
 import { LiveCallContext, LiveCallProvider } from "./LiveCallProvider";
+import "./open-stage.css";
+
+const controlPaths = {
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11v1a6 6 0 0 0 12 0v-1M12 18v3m-3 0h6",
+  camera: "M3 6h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm13 4 6-3v10l-6-3",
+  captions: "M3 5h18v14H3zM10 9H8l-1 1v4l1 1h2m7-6h-2l-1 1v4l1 1h2",
+  transcript: "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5",
+  leave: "M3 12c4-5 14-5 18 0v4l-5 1v-3a11 11 0 0 0-8 0v3l-5-1z",
+};
+function ControlIcon({ kind, off }) {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={controlPaths[kind]} />{off && <path d="m3 3 18 18" />}
+  </svg>;
+}
+
+// Presentation-only adapter. The caller supplies an authorized, call-scoped
+// capability. This component never starts recognition or captures/transmits audio.
+function TranscriptDrawer({ id, segments, close }) {
+  return <aside className="vm-stage-transcript" id={id} aria-label="Transcript">
+    <div className="vm-stage-drawer-heading"><h2>Transcript</h2><button className="sr-button sr-secondary" type="button" onClick={close} aria-label="Close transcript">×</button></div>
+    <p>Not saved</p>
+    {segments.length ? <ol>{segments.map(line => <li key={line.id}>
+      <strong>{line.speaker}</strong>{line.time && <span>{line.time}</span>}
+      <p>{line.text}</p>
+    </li>)}</ol> : <p>Captions will appear here after both people agree and someone speaks.</p>}
+  </aside>;
+}
 
 function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, camOff = false }) {
   const video = useRef(null);
@@ -78,17 +105,52 @@ function CallTimeRemaining({ expiresAt, shared = false }) {
   </div>;
 }
 
-function CallControls({ stop, leaseExpiresAt }) {
+function CallControls({ stop, leaseExpiresAt, captionCapability }) {
   const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
   const [id, setId] = useState("");
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [playingStream, setPlayingStream] = useState(null);
+  const [pinned, setPinned] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const drawerId = useId();
+  const transcriptButton = useRef(null);
+  const stageLayout = useRef(null);
+  const dock = useRef(null);
+  const consentBox = useRef(null);
   const isIncoming = call.isReceivedCall && !callAccepted;
   const isBusy = Boolean(callAccepted || dialing || isIncoming);
   const ready = Boolean(stream && me);
   const targetId = id.trim();
   const remotePlaying = Boolean(remoteStream && playingStream === remoteStream);
+  const captions = callAccepted && captionCapability?.available === true ? captionCapability : null;
+  const segments = captions?.enabled && Array.isArray(captions.segments) ? captions.segments : [];
+  const latest = segments.at(-1);
+  const showTranscript = Boolean(captions && transcriptOpen);
+  const selfPinned = Boolean(remotePlaying && pinned);
+  const consentRequested = Boolean(captions?.consentRequested);
+  const hasCaptions = Boolean(captions);
+  useLayoutEffect(() => {
+    const layout = stageLayout.current;
+    const nodes = [dock.current, consentBox.current].filter(Boolean);
+    if (!layout) return undefined;
+    const sync = () => {
+      layout.style.setProperty("--vm-dock-height", `${dock.current?.offsetHeight ?? 0}px`);
+      layout.style.setProperty("--vm-consent-height", `${consentBox.current?.offsetHeight ?? 0}px`);
+    };
+    sync();
+    if (typeof ResizeObserver !== "function") return undefined;
+    const observer = new ResizeObserver(sync);
+    nodes.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, [consentRequested, hasCaptions, isBusy]);
+  useEffect(() => {
+    if (!callAccepted) { setPinned(false); setTranscriptOpen(false); }
+  }, [callAccepted]);
+  function closeTranscript() {
+    setTranscriptOpen(false);
+    transcriptButton.current?.focus();
+  }
   const failureMessage = connectionError === "expired" ? "The call time limit was reached. The call ended." :
     connectionError === "no-answer" ? "No answer. You can call again." :
     connectionError === "no-media" ? "The call was answered, but audio and video didn’t connect. You can try again." :
@@ -109,10 +171,10 @@ function CallControls({ stop, leaseExpiresAt }) {
     setDisabled(!disabled);
   }
   return <>
-    <div className="sr-grid sr-call sr-live-grid">
+    <div ref={stageLayout} className={"sr-live-grid vm-open-stage" + (isBusy ? " vm-open-stage--busy" : "") + (showTranscript ? " vm-open-stage--transcript" : "")}>
       <section className="sr-live-room" aria-label="Video stage">
         <div className="vm-live-stage">
-          <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "")} data-remote-ready={remotePlaying ? "yes" : "no"}>
+          <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "") + (selfPinned ? " vm-stage-self-pinned" : "")} data-remote-ready={remotePlaying ? "yes" : "no"}>
             {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? "Other participant" : "Waiting for participant video"} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
             {!remotePlaying && !loadingCall && <div className="sr-live-holding">
               <p className="sr-kicker">VideoMeet</p>
@@ -120,6 +182,7 @@ function CallControls({ stop, leaseExpiresAt }) {
               <p>{callAccepted ? "Their video will appear here." : isIncoming ? "Answer below when you’re ready." : dialing ? "You’ll see them here when they answer." : "Place a call when you’re ready."}</p>
             </div>}
             <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
+            {remotePlaying && <button type="button" className="sr-button sr-secondary vm-stage-pin" aria-pressed={selfPinned} onClick={() => setPinned(!pinned)}>{selfPinned ? "Unpin my video" : "Pin my video"}</button>}
           </div>
           <p role="status" className={loadingCall ? "sr-live-status vm-live-connecting" : "sr-live-status"}>
             {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
@@ -128,14 +191,22 @@ function CallControls({ stop, leaseExpiresAt }) {
         {callClock ? <CallTimeRemaining key={callClock.callId} expiresAt={callClock.expiresAt} shared />
           : Number.isSafeInteger(leaseExpiresAt) && <CallTimeRemaining key="setup" expiresAt={leaseExpiresAt} />}
         {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
-        <div className="sr-controls sr-toolbar sr-live-toolbar" role="group" aria-label="Live call controls">
-          <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}>{muted ? "Unmute microphone" : "Mute microphone"}</button>
-          <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}>{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
-          {isIncoming && <button type="button" className="sr-button" disabled={!ready || answering} onClick={answerCall}>{answering ? "Answering…" : "Answer call"}</button>}
-          {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}>{answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
-        </div>
+        {consentRequested && <section ref={consentBox} className="vm-stage-consent" aria-label="Caption consent">
+          <div><strong>The other participant asked to turn on captions</strong><p>Captions start after both people agree.</p></div>
+          <div><button type="button" className="sr-button vm-stage-primary" onClick={captions.onAllow}>Allow captions</button><button type="button" className="sr-button sr-secondary" onClick={captions.onDecline}>Not now</button></div>
+        </section>}
+        {latest && <div className="vm-stage-caption"><strong>{latest.speaker}</strong><p>{latest.text}</p></div>}
       </section>
-      <section className="sr-card sr-live-connect" aria-label="Connect with another participant">
+      {showTranscript && <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />}
+      <div ref={dock} className="sr-controls sr-toolbar sr-live-toolbar vm-stage-dock" role="group" aria-label="Live call controls">
+        <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}><ControlIcon kind="mic" off={muted} />{muted ? "Unmute microphone" : "Mute microphone"}</button>
+        <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}><ControlIcon kind="camera" off={cameraOff} />{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
+        {captions && <button type="button" className="sr-button sr-secondary" aria-pressed={Boolean(captions.enabled)} onClick={captions.onToggle}><ControlIcon kind="captions" />{captions.enabled ? "Captions on" : "Captions"}</button>}
+        {captions && <button ref={transcriptButton} type="button" className="sr-button sr-secondary" aria-expanded={showTranscript} aria-controls={showTranscript ? drawerId : undefined} onClick={() => setTranscriptOpen(!showTranscript)}><ControlIcon kind="transcript" />Transcript</button>}
+        {isIncoming && <button type="button" className="sr-button vm-stage-primary" disabled={!ready || answering} onClick={answerCall}>{answering ? "Answering…" : "Answer call"}</button>}
+        {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}><ControlIcon kind="leave" />{answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
+      </div>
+      <section hidden={isBusy} className="sr-card sr-live-connect" aria-label="Connect with another participant">
         <h2>Connect with another participant</h2>
         <label htmlFor="sr-my-call-id">My call ID</label>
         <input id="sr-my-call-id" readOnly value={me} autoComplete="off" onFocus={e => e.currentTarget.select()} />
@@ -154,7 +225,7 @@ function CallControls({ stop, leaseExpiresAt }) {
   </>;
 }
 
-export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket }) {
+export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket, captionCapability }) {
   const [setup, setSetup] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
@@ -212,7 +283,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
   return <>
     <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
     {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket} leaseExpiresAt={setup.expiresAt}>
-      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} />
+      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} captionCapability={captionCapability} />
     </LiveCallProvider>
       : <><p className="sr-live-status" role="status">{preparing ? "Preparing the call relay. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup."}</p>
         {prepareRelay && !preparing && !error && <p>After setup, you’ll see how much time is available before you call or answer.</p>}

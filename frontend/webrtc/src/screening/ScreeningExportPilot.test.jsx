@@ -18,7 +18,7 @@ test("a signed-out VideoMeet user can use the workspace without visiting Notes",
   expect(screen.getByRole("link",{name:"Sign in to VideoMeet"})).toBeVisible();
   expect(screen.queryByRole("button",{name:"Open Notes to review"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link",{name:"Exit sample"}));
-  fireEvent.click(screen.getByRole("link",{name:"Try a sample meeting"}));
+  fireEvent.click(screen.getByRole("link",{name:"Explore the sample"}));
   expect(screen.getByRole("heading",{name:"Northline design review"})).toBeVisible();
   expect(env.open).not.toHaveBeenCalled();
   expect(env.createRequest).not.toHaveBeenCalled();

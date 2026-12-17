@@ -11,9 +11,11 @@ const heading = name => screen.getByRole("heading", { level: 1, name });
 
 test("walks the six-screen sample without live media or a Notes account", () => {
   open();
-  expect(heading("Meet on video. See how it works.")).toBeInTheDocument();
+  expect(heading("A meeting you can actually use afterward.")).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
-  fireEvent.click(link("Try a sample meeting"));
+  expect(screen.getByText("Northline Design Review")).toBeVisible();
+  expect(link("Open the sample recap")).toHaveAttribute("href", "/screening/record");
+  fireEvent.click(link("Explore the sample"));
   expect(heading("Northline design review")).toBeInTheDocument();
   expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
   fireEvent.click(button("Mic off"));
@@ -55,7 +57,7 @@ test("sample transcript returns to off when revisiting a call", () => {
   fireEvent.click(button("Preview consent request"));
   fireEvent.click(link("Leave meeting"));
   fireEvent.click(link("Exit sample"));
-  fireEvent.click(link("Try a sample meeting"));
+  fireEvent.click(link("Explore the sample"));
   fireEvent.click(link("Join meeting"));
   expect(screen.getByText("Sample connected · Transcript off")).toBeVisible();
 });
@@ -74,7 +76,7 @@ test("meeting brief and its source expand separately and reset when revisiting t
   expect(screen.getByText(/Maya Rao · 12 December/)).toBeVisible();
   fireEvent.click(link("Join meeting"));
   fireEvent.click(link("Exit sample"));
-  fireEvent.click(link("Try a sample meeting"));
+  fireEvent.click(link("Explore the sample"));
   expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
 });
 
@@ -132,5 +134,12 @@ test("the production landing links to genuine account routes and does not presen
   expect(account.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/screening/sign-in");
   expect(screen.getByText(/live calling isn’t available/i)).toBeVisible();
   expect(screen.queryByRole("link", { name: /start a (room|call)|join a live call/i })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Try a sample meeting" })).toHaveAttribute("href", "/screening/room");
+  expect(screen.getByRole("link", { name: "Explore the sample" })).toHaveAttribute("href", "/screening/room");
+});
+
+
+test("opens the named sample source from the landing timestamp", () => {
+  render(<MemoryRouter initialEntries={["/screening"]}><App productMode /></MemoryRouter>);
+  fireEvent.click(link("Check the sample transcript at 18:27"));
+  expect(screen.getByText("View supporting transcript · 18:27").closest("details")).toHaveAttribute("open");
 });
