@@ -90,7 +90,7 @@ try {
         assert.ok(requests() > 0, "account bootstrap still starts in the background");
         assert.equal(await page.getByText("Connecting to VideoMeet accounts…").count(), 0);
         await page.getByRole("link", { name: "Explore the sample" }).click();
-        await page.getByRole("heading", { name: "Northline design review" }).waitFor({ timeout: 3000 });
+        await page.getByRole("heading", { name: "After Hours: Gallery Opening" }).waitFor({ timeout: 3000 });
         assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
       } finally { releaseConfig(null); }
     });
@@ -104,7 +104,7 @@ try {
     assert.equal(await page.getByRole("link", { name: /start a room|join a live call/i }).count(), 0);
     assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
     await page.getByRole("link", { name: "Explore the sample" }).click();
-    await page.getByRole("heading", { name: "Northline design review" }).waitFor();
+    await page.getByRole("heading", { name: "After Hours: Gallery Opening" }).waitFor();
     assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
     assert.equal(await page.getByRole("navigation", { name: "Sample screens" }).count(), 0);
   });
@@ -146,7 +146,7 @@ try {
       const join = page.getByRole("link", { name: "Join meeting" });
       assert.ok(await join.isVisible());
       assert.equal(await pending.locator(".vm-loading-mark").evaluate(mark => getComputedStyle(mark).animationName), "none");
-      const image = page.getByRole("img", { name: /illustrative still of maya/i });
+      const image = page.getByRole("img", { name: /illustrative sample meeting still/i });
       assert.equal(await image.getAttribute("width"), "1400");
       assert.equal(await image.getAttribute("height"), "933");
       await evidence(page, "VideoMeet-sample-image-mobile");

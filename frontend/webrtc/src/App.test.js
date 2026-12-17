@@ -13,23 +13,23 @@ test("walks the six-screen sample without live media or a Notes account", () => 
   open();
   expect(heading("A meeting you can actually use afterward.")).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
-  expect(screen.getByText("Northline Design Review")).toBeVisible();
+  expect(screen.getByText("After Hours: Gallery Opening")).toBeVisible();
   expect(link("Open the sample recap")).toHaveAttribute("href", "/screening/record");
   fireEvent.click(link("Explore the sample"));
-  expect(heading("Northline design review")).toBeInTheDocument();
+  expect(heading("After Hours: Gallery Opening")).toBeInTheDocument();
   expect(screen.getByText("Meeting brief").closest("details")).not.toHaveAttribute("open");
   fireEvent.click(button("Mic off"));
   expect(button("Mic on")).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(link("Join meeting"));
   expect(screen.getByText("Sample connected · Transcript off")).toBeInTheDocument();
-  expect(screen.queryByText(/02:22 · Maya/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/I’ll confirm the print deadline once the printer replies/)).not.toBeInTheDocument();
   fireEvent.click(button("Preview consent request"));
   expect(screen.getByText(/Consent request sent/)).toBeInTheDocument();
   fireEvent.click(link("Leave meeting"));
   expect(heading("The meeting record.")).toBeInTheDocument();
   expect(button("Save to Notes")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Fictional approved summary." } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "Ask Maya to confirm Friday delivery" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ask Inez to confirm the print deadline" }));
   fireEvent.click(button("Approve recap and tasks"));
   fireEvent.click(link("Save to Notes"));
   expect(heading("Take the recap with you.")).toBeInTheDocument();
@@ -40,8 +40,8 @@ test("walks the six-screen sample without live media or a Notes account", () => 
   expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
   fireEvent.click(link("Open saved sample note"));
   expect(within(screen.getByRole("article")).getByText("Fictional approved summary.")).toBeVisible();
-  expect(within(screen.getByRole("article")).getByText("Share the courtyard photo with Maya")).toBeVisible();
-  expect(within(screen.getByRole("article")).queryByText("Ask Maya to confirm Friday delivery")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("article")).getByText("Send the entrance sign proof to Inez")).toBeVisible();
+  expect(within(screen.getByRole("article")).queryByText("Ask Inez to confirm the print deadline")).not.toBeInTheDocument();
 });
 
 test("notes cannot save a draft after changes revoke approval", () => {
@@ -65,7 +65,7 @@ test("sample transcript returns to off when revisiting a call", () => {
 test("meeting brief and its source expand separately and reset when revisiting the room", () => {
   open("/screening/room");
   const brief = screen.getByText("Meeting brief");
-  const citation = screen.getByText("Northline kickoff · 08:42");
+  const citation = screen.getByText("Gallery walkthrough · 08:42");
   expect(brief.closest("details")).not.toHaveAttribute("open");
   expect(citation.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(brief);
@@ -73,7 +73,7 @@ test("meeting brief and its source expand separately and reset when revisiting t
   expect(citation.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(citation);
   expect(citation.closest("details")).toHaveAttribute("open");
-  expect(screen.getByText(/Maya Rao · 12 December/)).toBeVisible();
+  expect(screen.getByText(/Inez Costa · 12 December/)).toBeVisible();
   fireEvent.click(link("Join meeting"));
   fireEvent.click(link("Exit sample"));
   fireEvent.click(link("Explore the sample"));
@@ -112,9 +112,9 @@ test("the real account workspace is empty and clearly separate from the sample",
   expect(screen.getByText("No follow-ups yet.")).toBeVisible();
   expect(screen.getByText(/Live calls aren’t enabled/)).toBeVisible();
   expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
-  expect(screen.queryByText("Today at Northline")).not.toBeInTheDocument();
+  expect(screen.queryByText("Today at Lantern Gallery")).not.toBeInTheDocument();
   fireEvent.click(link("Explore the fictional sample"));
-  expect(heading("Today at Northline")).toBeVisible();
+  expect(heading("Today at Lantern Gallery")).toBeVisible();
   expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
   expect(link("Open meeting room")).toBeVisible();
   expect(link("Exit sample")).toBeVisible();
@@ -141,5 +141,7 @@ test("the production landing links to genuine account routes and does not presen
 test("opens the named sample source from the landing timestamp", () => {
   render(<MemoryRouter initialEntries={["/screening"]}><App productMode /></MemoryRouter>);
   fireEvent.click(link("Check the sample transcript at 18:27"));
-  expect(screen.getByText("View supporting transcript · 18:27").closest("details")).toHaveAttribute("open");
+  const evidence = screen.getByText("View supporting transcript · 18:27").closest("details");
+  expect(evidence).toHaveAttribute("open");
+  expect(within(evidence).getByText(/Inez Costa:.*QR code by the entrance.*print deadline/)).toBeVisible();
 });

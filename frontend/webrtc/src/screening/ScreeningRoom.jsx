@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { base, decisions, defaultRecap, sampleNotePath, source, recordSource } from "./fixtures.js";
+import { base, decisions, defaultRecap, sampleNotePath, source, recordSource, sampleMeeting } from "./fixtures.js";
 import "./screening.css";
 import { OpenRoomLanding, RoomBrand, RoomPlaque } from "./OpenRoom.jsx";
 import { startNotesExport } from "../meeting-note/export-handoff.mjs";
@@ -22,7 +22,7 @@ function Evidence() {
   return <aside className="sr-paper sr-evidence" aria-label="Transcript evidence">
     <h2>{recordSource.timestamp} <small>Transcript excerpt</small></h2>
     <blockquote>“{recordSource.text}”</blockquote>
-    <p>Friday is still open. Keep it as a follow-up until Maya confirms.</p>
+    <p>{sampleMeeting.openItem} Keep it as a follow-up until Inez hears back.</p>
   </aside>;
 }
 function Stage({ context, camera }) {
@@ -33,15 +33,15 @@ function Stage({ context, camera }) {
     const node = image.current;
     if (node?.complete) setImageState(node.naturalWidth > 0 ? "ready" : "unavailable");
   }, []);
-  const labels = { room: "Maya Rao · Northline", call: "Maya Rao · Sample still" };
+  const labels = { room: "Sample meeting", call: "Illustrative still · No live video" };
   return <figure className={"sr-stage sr-stage-" + context} data-sample-image={imageState}>
-    <img ref={image} src={sampleMaya} width="1400" height="933" alt="Illustrative still of Maya Rao in the fictional Northline meeting"
+    <img ref={image} src={sampleMaya} width="1400" height="933" alt="Illustrative sample meeting still; not an actual participant"
       onLoad={() => setImageState("ready")} onError={() => setImageState("unavailable")} />
     {imageState !== "ready" && <div className="vm-sample-image-status">
       {imageState === "loading" ? <InlineLoading>Loading sample image…</InlineLoading> :
         <p role="status" className="vm-sample-image-error">Sample image unavailable. You can still use this demo.</p>}
     </div>}
-    {context === "room" && <span className="sr-stage-top">Maya is in the sample room</span>}
+    {context === "room" && <span className="sr-stage-top">{sampleMeeting.speaker} is in the sample room</span>}
     <figcaption className="sr-stage-chip">{labels[context]}</figcaption>
     {active && <span className="sr-self">You · Camera {camera ? "on (simulated)" : "off"}</span>}
   </figure>;
@@ -71,31 +71,31 @@ function AccountWorkspace({ username, liveAvailable }) {
 
 function Workspace() {
   return <>
-    <Header eyebrow="Sample workspace / Monday, 14 December" title="Today at Northline" />
+    <Header eyebrow="Sample workspace / Monday, 14 December" title="Today at Lantern Gallery" />
     <div className="or-workroom">
-      <RoomPlaque label="Northline Studio / Sample" title="Northline design review" status="2:00 PM IST · 30 minutes" />
+      <RoomPlaque label={sampleMeeting.venue + " / Sample"} title={sampleMeeting.title} status="2:00 PM IST · 30 minutes" />
       <section className="or-workroom-details">
         <h2>Next on the calendar</h2>
-        <p>Maya Rao and you. Review the homepage image and confirm when final files are due.</p>
+        <p>{sampleMeeting.speaker} and you. Set up the audio guide before opening night.</p>
         <ButtonLink to={base + "/room"}>Open meeting room</ButtonLink>
       </section>
     </div>
-    <section className="or-followups"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share revised mockups</strong><small>Northline kickoff</small></div><small>Due today</small></li><li><div><strong>Confirm delivery date</strong><small>Northline design review</small></div><small>Due Friday</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
+    <section className="or-followups"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share the entrance sign proof</strong><small>{source.meeting}</small></div><small>Due today</small></li><li><div><strong>Confirm the print deadline</strong><small>{sampleMeeting.title}</small></div><small>Awaiting reply</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
   </>;
 }
 function Room({ controls }) {
-  return <><Header eyebrow="Pre-meeting / Northline Studio" title="Northline design review"><p>Today, 2:00 PM IST · 30 minutes</p></Header><div className="sr-grid sr-room">
+  return <><Header eyebrow={"Pre-meeting / " + sampleMeeting.venue} title={sampleMeeting.title}><p>Today, 2:00 PM IST · 30 minutes</p></Header><div className="sr-grid sr-room">
     <Stage context="room" /><section className="sr-section sr-setup"><h2>Ready to join?</h2><Controls {...controls} /><ButtonLink className="sr-button sr-full" to={base + "/call"}>Join meeting</ButtonLink>
       <p role="status">Mic {controls.mic ? "on" : "off"} · Camera {controls.camera ? "on" : "off"} (simulated)</p>
-      <details className="sr-brief"><summary>Meeting brief</summary><h3>Decide today</h3><p>Choose the homepage image and confirm when final files are due.</p><h3>From the last call</h3>
+      <details className="sr-brief"><summary>Meeting brief</summary><h3>Decide today</h3><p>{sampleMeeting.brief}</p><h3>From the last call</h3>
         <blockquote>“{source.text}”</blockquote><details><summary>{source.meeting} · {source.timestamp}</summary><p>{source.speaker} · 12 December. Sample transcript excerpt.</p></details>
       </details>
     </section></div></>;
 }
 function Call({ controls, consent, setConsent }) {
-  return <><div className="sr-call-title"><Header title="Northline design review" /><p role="status">Sample connected · Transcript off</p></div><div className="sr-grid sr-call">
+  return <><div className="sr-call-title"><Header title={sampleMeeting.title} /><p role="status">Sample connected · Transcript off</p></div><div className="sr-grid sr-call">
     <section><Stage context="call" camera={controls.camera} /><Controls {...controls} active /></section>
-    <aside className="sr-card"><h2>Participants <small>2</small></h2><ul className="sr-list"><li>Maya Rao<small>Guest</small></li><li>You<small>Host</small></li></ul>
+    <aside className="sr-card"><h2>Participants <small>2</small></h2><ul className="sr-list"><li>{sampleMeeting.speaker}<small>Guest</small></li><li>You<small>Host</small></li></ul>
       <details className="sr-brief sr-consent"><summary>Transcript consent</summary><p>Everyone must agree before transcription starts. Nothing is recorded in this preview.</p>
         <button type="button" className="sr-button sr-secondary" onClick={() => setConsent(true)} disabled={consent}>Preview consent request</button>
         {consent && <p role="status">Consent request sent in this preview. Transcript remains off.</p>}
@@ -105,9 +105,9 @@ function Call({ controls, consent, setConsent }) {
 }
 function Record({ draft, edit, approve, approval, selected, toggle, exportUnavailable }) {
   const { state } = useLocation();
-  return <><Header eyebrow="Northline design review / After the call" title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
+  return <><Header eyebrow={sampleMeeting.title + " / After the call"} title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
     <section className="sr-section"><span className="sr-tag">Sample AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
-      <details className="sr-brief" open={state?.showSampleSource === true || undefined}><summary>View supporting transcript · {recordSource.timestamp}</summary><p>Maya: “Let’s use the courtyard photo. {recordSource.text}”</p></details>
+      <details className="sr-brief" open={state?.showSampleSource === true || undefined}><summary>View supporting transcript · {recordSource.timestamp}</summary><p>{recordSource.speaker}: “{recordSource.text}”</p></details>
       <fieldset><legend>Follow-up tasks</legend>{decisions.map(x => <label key={x.id} className="sr-check"><input type="checkbox" checked={selected.includes(x.id)} onChange={() => toggle(x.id)} />{x.text}</label>)}</fieldset>
       <div className="sr-actions"><button type="button" className="sr-button" onClick={approve} disabled={!draft.trim() || Boolean(approval)}>{approval ? "Recap approved" : "Approve recap and tasks"}</button>
       {exportUnavailable ? <button type="button" className="sr-button" disabled>Notes export unavailable</button> : approval ? <ButtonLink to={base + "/notes"} secondary>Save to Notes</ButtonLink> : <button type="button" className="sr-button" disabled>Save to Notes</button>}</div>
@@ -117,7 +117,7 @@ function Record({ draft, edit, approve, approval, selected, toggle, exportUnavai
 }
 function Connection({ approval, saved, connected, setConnected, save }) {
   const displayed = saved || approval;
-  return <><Header eyebrow="Northline design review / Export recap" title="Take the recap with you."><p>Keep an approved copy of the Northline recap in your Notes library.</p></Header><div className="sr-grid">
+  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you."><p>Preview keeping an approved copy of the gallery recap in Notes.</p></Header><div className="sr-grid">
     <section className="sr-section"><h2>Notes connection</h2><p>Optional. Only needed to save a recap to Notes. You can keep using VideoMeet without connecting Notes.</p>
       <p role="status">{connected ? "Sample Notes connected. No real account is linked." : "Notes is not connected in this preview."}</p>
       <div className="sr-actions">
@@ -128,7 +128,7 @@ function Connection({ approval, saved, connected, setConnected, save }) {
       {approval && !saved && <button type="button" className="sr-button" disabled={!connected} onClick={save}>Confirm save</button>}
       {saved && <><p role="status">Saved one sample note.</p><ButtonLink to={sampleNotePath}>Open saved sample note</ButtonLink></>}
     </section>
-    <aside className="sr-paper sr-export"><small>VideoMeet → Notes</small><h2>Northline design review</h2>{!displayed && <><ul><li>Approved recap</li><li>Selected follow-ups</li><li>Link to the meeting</li></ul><p>Keep the recap in VideoMeet if you skip this step.</p></>}{displayed && <><p>{displayed.body}</p><h3>Selected follow-ups</h3>{displayed.tasks.length ? <ul>{displayed.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}</aside>
+    <aside className="sr-paper sr-export"><small>VideoMeet → Notes</small><h2>{sampleMeeting.title}</h2>{!displayed && <><ul><li>Approved recap</li><li>Selected follow-ups</li><li>Link to the meeting</li></ul><p>Keep the recap in VideoMeet if you skip this step.</p></>}{displayed && <><p>{displayed.body}</p><h3>Selected follow-ups</h3>{displayed.tasks.length ? <ul>{displayed.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}</aside>
   </div></>;
 }
 
@@ -190,7 +190,7 @@ function ExportPilot({ approval, userId, client, approvedExport }) {
       }
     }
   };
-  return <><Header eyebrow="Northline design review / Export recap" title="Take the recap with you."><p>Optional. VideoMeet and Notes have separate sign-ins.</p></Header>
+  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you."><p>Optional. VideoMeet and Notes have separate sign-ins.</p></Header>
     <div className="sr-grid"><section className="sr-section"><h2>Notes connection</h2>
       {!signedIn && <><p>Sign in to VideoMeet to prepare an export. You can keep using VideoMeet without Notes.</p><ButtonLink to={base + "/sign-in"} state={{ fromNotesExport: true }}>Sign in to VideoMeet</ButtonLink></>}
       {signedIn && !approval && <p>Approve the recap before opening Notes.</p>}
@@ -201,7 +201,7 @@ function ExportPilot({ approval, userId, client, approvedExport }) {
 }
 
 function NotesUnavailable() {
-  return <><Header eyebrow="Northline design review / Export recap" title="Take the recap with you.">
+  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you.">
     <p>Saving to Notes isn’t available in this build. You can keep using VideoMeet without connecting Notes.</p>
   </Header><ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink></>;
 }
@@ -255,7 +255,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const edit = value => { setDraft(value); setApproval(null); };
   const toggle = id => { setSelected(xs => xs.includes(id) ? xs.filter(x => x !== id) : [...xs, id]); setApproval(null); };
   // Shared proposal envelope. The preview never calls the MCP or Notes service.
-  const approve = () => { if (draft.trim()) setApproval({ proposalId: "northline-screening-fixture-v1", title: "Northline design review", body: draft.trim(), sources: [{ meetingId: recordSource.meetingId, segmentId: recordSource.segmentId }], tasks: decisions.filter(x => selected.includes(x.id)) }); };
+  const approve = () => { if (draft.trim()) setApproval({ proposalId: "after-hours-screening-fixture-v1", title: sampleMeeting.title, body: draft.trim(), sources: [{ meetingId: recordSource.meetingId, segmentId: recordSource.segmentId }], tasks: decisions.filter(x => selected.includes(x.id)) }); };
   const save = () => { if (connected && approval) setSaved(current => current ?? approval); };
   const current = location.pathname.replace(/\/$/, "");
   const isAccountPage = accountWorkspace && ["/my-workspace", "/sign-in", "/sign-up"].some(route => current === base + route);

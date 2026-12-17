@@ -11,6 +11,7 @@ const controlPaths = {
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11v1a6 6 0 0 0 12 0v-1M12 18v3m-3 0h6",
   camera: "M3 6h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm13 4 6-3v10l-6-3",
   captions: "M3 5h18v14H3zM10 9H8l-1 1v4l1 1h2m7-6h-2l-1 1v4l1 1h2",
+  pin: "m15 3 6 6-2 2-2-1-4 4v3l-1 1-6-6 1-1h3l4-4-1-2zM9 15l-5 5",
   transcript: "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5",
   leave: "M3 12c4-5 14-5 18 0v4l-5 1v-3a11 11 0 0 0-8 0v3l-5-1z",
 };
@@ -33,7 +34,7 @@ function TranscriptDrawer({ id, segments, close }) {
   </aside>;
 }
 
-function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, camOff = false }) {
+function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, camOff = false, pinned = false, onTogglePin }) {
   const video = useRef(null);
   const latestPlaying = useRef(onPlaying);
   useLayoutEffect(() => { latestPlaying.current = onPlaying; }, [onPlaying]);
@@ -72,9 +73,11 @@ function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, c
       if (video.current === node && node.srcObject === media) setPlayBlocked(true);
     }
   };
+  const pinLabel = `${pinned ? "Unpin" : "Pin"} ${variant === "self" ? "my video" : "other participant’s video"}`;
   return <>
-    <figure className={`sr-live-feed sr-live-feed--${variant}`}><video ref={video} autoPlay playsInline muted={muted} aria-label={label} />
+    <figure className={`sr-live-feed sr-live-feed--${variant}`} data-pinned={onTogglePin ? pinned : undefined}><video ref={video} autoPlay playsInline muted={muted} aria-label={label} />
     {camOff && <span className="sr-live-camera-off" aria-hidden="true">Camera off</span>}
+    {onTogglePin && <button type="button" className="sr-button sr-secondary vm-stage-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={onTogglePin}><ControlIcon kind="pin" /></button>}
     <figcaption className="sr-live-feed-label">{caption}</figcaption>
     {playBlocked && !muted && <button type="button" className="sr-button sr-live-play" onClick={retry}>Play participant audio and video</button>}
     </figure>
@@ -111,7 +114,9 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [playingStream, setPlayingStream] = useState(null);
-  const [pinned, setPinned] = useState(false);
+  // Layout preferences are local to this view and reset between calls.
+  const [selfPinned, setSelfPinned] = useState(false);
+  const [remotePinned, setRemotePinned] = useState(true);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const drawerId = useId();
   const transcriptButton = useRef(null);
@@ -127,7 +132,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
   const segments = captions?.enabled && Array.isArray(captions.segments) ? captions.segments : [];
   const latest = segments.at(-1);
   const showTranscript = Boolean(captions && transcriptOpen);
-  const selfPinned = Boolean(remotePlaying && pinned);
+  const stageLayoutMode = !remotePlaying ? "waiting" : selfPinned && remotePinned ? "both-pinned" : selfPinned ? "self-pinned" : remotePinned ? "remote-pinned" : "gallery";
   const consentRequested = Boolean(captions?.consentRequested);
   const hasCaptions = Boolean(captions);
   useLayoutEffect(() => {
@@ -145,7 +150,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
     return () => observer.disconnect();
   }, [consentRequested, hasCaptions, isBusy]);
   useEffect(() => {
-    if (!callAccepted) { setPinned(false); setTranscriptOpen(false); }
+    if (!callAccepted) { setSelfPinned(false); setRemotePinned(true); setTranscriptOpen(false); }
   }, [callAccepted]);
   function closeTranscript() {
     setTranscriptOpen(false);
@@ -174,15 +179,14 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
     <div ref={stageLayout} className={"sr-live-grid vm-open-stage" + (isBusy ? " vm-open-stage--busy" : "") + (showTranscript ? " vm-open-stage--transcript" : "")}>
       <section className="sr-live-room" aria-label="Video stage">
         <div className="vm-live-stage">
-          <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "") + (selfPinned ? " vm-stage-self-pinned" : "")} data-remote-ready={remotePlaying ? "yes" : "no"}>
-            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? "Other participant" : "Waiting for participant video"} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
+          <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "")} data-layout={stageLayoutMode} data-remote-ready={remotePlaying ? "yes" : "no"}>
+            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? (stageLayoutMode === "self-pinned" ? "Participant" : "Other participant") : "Waiting for participant video"} pinned={remotePinned} onTogglePin={remotePlaying ? () => setRemotePinned(value => !value) : undefined} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
             {!remotePlaying && !loadingCall && <div className="sr-live-holding">
               <p className="sr-kicker">VideoMeet</p>
               <p className="sr-live-holding-title">{callAccepted ? "Waiting for the first frame" : isIncoming ? "Someone is calling" : dialing ? "Calling participant" : "Your live stage"}</p>
               <p>{callAccepted ? "Their video will appear here." : isIncoming ? "Answer below when you’re ready." : dialing ? "You’ll see them here when they answer." : "Place a call when you’re ready."}</p>
             </div>}
-            <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} />
-            {remotePlaying && <button type="button" className="sr-button sr-secondary vm-stage-pin" aria-pressed={selfPinned} onClick={() => setPinned(!pinned)}>{selfPinned ? "Unpin my video" : "Pin my video"}</button>}
+            <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} pinned={selfPinned} onTogglePin={remotePlaying ? () => setSelfPinned(value => !value) : undefined} />
           </div>
           <p role="status" className={loadingCall ? "sr-live-status vm-live-connecting" : "sr-live-status"}>
             {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}

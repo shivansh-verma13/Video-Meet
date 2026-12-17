@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { base, recordSource } from "./fixtures.js";
+import { base, recordSource, sampleMeeting } from "./fixtures.js";
 import wire from "./open-room-assets/wire.svg";
 import "./open-room.css";
 import "./open-room-landing.css";
@@ -46,14 +46,14 @@ export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, si
           <span className="or-landing-label">Meeting record</span>
         </div>
         <article className="or-landing-paper" aria-labelledby="open-room-record">
-          <p className="or-landing-label">Northline Design Review</p>
+          <p className="or-landing-label">{sampleMeeting.title}</p>
           <h2 id="open-room-record">What did we decide?</h2>
-          <p className="or-landing-decision"><strong>Use the courtyard photo on the homepage.</strong></p>
-          <p>Friday delivery is still open.</p>
+          <p className="or-landing-decision"><strong>{sampleMeeting.decision}</strong></p>
+          <p>{sampleMeeting.openItem}</p>
           <figure>
             <div className="or-landing-source"><Link className="or-landing-timestamp" to={base + "/record"} state={{ showSampleSource: true }} aria-label={`Check the sample transcript at ${recordSource.timestamp}`}>{recordSource.timestamp}</Link><span className="or-landing-label">Check the source</span></div>
             <blockquote>“{recordSource.text}”</blockquote>
-            <figcaption>Maya Rao · Transcript excerpt</figcaption>
+            <figcaption>{recordSource.speaker} · Transcript excerpt</figcaption>
           </figure>
           <Link className="or-landing-record-link" to={base + "/record"}>Open the sample recap <span aria-hidden="true">↗</span></Link>
         </article>
