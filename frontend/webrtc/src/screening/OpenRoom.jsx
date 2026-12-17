@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base, recordSource, sampleMeeting } from "./fixtures.js";
 import wire from "./open-room-assets/wire.svg";
@@ -11,6 +12,87 @@ export function RoomBrand() {
     </svg>
     VideoMeet
   </Link>;
+}
+
+let sampleCitationDemonstrated = false;
+
+function SampleCitation() {
+  const [expanded, setExpanded] = useState(false);
+  const [showPointer, setShowPointer] = useState(false);
+  const [interacted, setInteracted] = useState(false);
+  const target = useRef(null);
+  const stopDemo = useRef(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (sampleCitationDemonstrated || interacted || !window.IntersectionObserver || !window.matchMedia) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches) return;
+    let introTimer, clickTimer, canceled = false;
+    function reset() {
+      clearTimeout(introTimer);
+      clearTimeout(clickTimer);
+      introTimer = clickTimer = undefined;
+      setShowPointer(false);
+    }
+    const observer = new window.IntersectionObserver(entries => {
+      if (canceled) return;
+      if (!entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= .75)) {
+        reset();
+        return;
+      }
+      if (introTimer !== undefined || clickTimer !== undefined) return;
+      introTimer = window.setTimeout(() => {
+        introTimer = undefined;
+        if (canceled) return;
+        setShowPointer(true);
+        clickTimer = window.setTimeout(() => {
+          if (canceled) return;
+          sampleCitationDemonstrated = true;
+          stop();
+          setExpanded(true);
+        }, 1050);
+      }, 600);
+    }, { threshold: .75 });
+    function dispose() {
+      canceled = true;
+      reset();
+      observer.disconnect();
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      reducedMotion.removeEventListener?.("change", stop);
+      stopDemo.current = null;
+    }
+    function stop() {
+      dispose();
+      setInteracted(true);
+    }
+    stopDemo.current = stop;
+    observer.observe(target.current);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    reducedMotion.addEventListener?.("change", stop);
+    return dispose;
+  }, [interacted]);
+
+  return <div className="or-landing-citation">
+    <div className="or-landing-source" ref={target}>
+      <button type="button" className="or-landing-timestamp" aria-expanded={expanded} aria-controls={id}
+        aria-label={`Check the sample transcript at ${recordSource.timestamp}`}
+        onFocus={() => stopDemo.current?.()}
+        onClick={() => {
+          stopDemo.current?.();
+          setInteracted(true);
+          setExpanded(current => !current);
+        }}>{recordSource.timestamp}<span className="or-landing-caret" aria-hidden="true">⌄</span></button>
+      <span className="or-landing-label">Check the source</span>
+      {showPointer && <svg className="or-landing-demo-pointer" width="24" height="28" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M4 2v20l5-4 3 7 4-2-3-7h7z" fill="#2539c7" stroke="white" strokeWidth="1.5" strokeLinejoin="round" /></svg>}
+    </div>
+    <figure id={id} hidden={!expanded}>
+      <blockquote>“{recordSource.text}”</blockquote>
+      <figcaption>{recordSource.speaker} · Transcript excerpt</figcaption>
+    </figure>
+  </div>;
 }
 
 export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, signupEnabled, liveAvailable }) {
@@ -50,11 +132,7 @@ export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, si
           <h2 id="open-room-record">What did we decide?</h2>
           <p className="or-landing-decision"><strong>{sampleMeeting.decision}</strong></p>
           <p>{sampleMeeting.openItem}</p>
-          <figure>
-            <div className="or-landing-source"><Link className="or-landing-timestamp" to={base + "/record"} state={{ showSampleSource: true }} aria-label={`Check the sample transcript at ${recordSource.timestamp}`}>{recordSource.timestamp}</Link><span className="or-landing-label">Check the source</span></div>
-            <blockquote>“{recordSource.text}”</blockquote>
-            <figcaption>{recordSource.speaker} · Transcript excerpt</figcaption>
-          </figure>
+          <SampleCitation />
           <Link className="or-landing-record-link" to={base + "/record"}>Open the sample recap <span aria-hidden="true">↗</span></Link>
         </article>
       </div>

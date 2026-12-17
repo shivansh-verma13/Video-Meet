@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
 
@@ -138,10 +138,74 @@ test("the production landing links to genuine account routes and does not presen
 });
 
 
-test("opens the named sample source from the landing timestamp", () => {
-  render(<MemoryRouter initialEntries={["/screening"]}><App productMode /></MemoryRouter>);
-  fireEvent.click(link("Check the sample transcript at 18:27"));
-  const evidence = screen.getByText("View supporting transcript · 18:27").closest("details");
-  expect(evidence).toHaveAttribute("open");
-  expect(within(evidence).getByText(/Inez Costa:.*QR code by the entrance.*print deadline/)).toBeVisible();
+test("opens and closes the cited transcript in place; recap remains a separate link", () => {
+  open("/");
+  const timestamp = button("Check the sample transcript at 18:27");
+  const content = document.getElementById(timestamp.getAttribute("aria-controls"));
+  expect(timestamp).toHaveAttribute("aria-expanded", "false");
+  expect(content).not.toBeVisible();
+  timestamp.focus();
+  fireEvent.click(timestamp);
+  expect(timestamp).toHaveFocus();
+  expect(timestamp).toHaveAttribute("aria-expanded", "true");
+  expect(within(content).getByText(/QR code by the entrance.*print deadline/)).toBeVisible();
+  expect(within(content).getByText("Inez Costa · Transcript excerpt")).toBeVisible();
+  expect(heading("A meeting you can actually use afterward.")).toBeVisible();
+  fireEvent.click(timestamp);
+  expect(content).not.toBeVisible();
+  fireEvent.click(link("Open the sample recap"));
+  expect(heading("The meeting record.")).toBeVisible();
+});
+
+test("only demonstrates the citation once it is visible, respects reduced motion, and stops on user interaction", () => {
+  jest.useFakeTimers();
+  const originalObserver = window.IntersectionObserver;
+  const originalMatch = window.matchMedia;
+  let visibilityChanged, reduced = true;
+  const observe = jest.fn();
+  window.matchMedia = () => ({ matches: reduced });
+  window.IntersectionObserver = class {
+    constructor(callback) { visibilityChanged = callback; }
+    observe = observe;
+    disconnect() {}
+  };
+  try {
+    open("/").unmount();
+    expect(observe).not.toHaveBeenCalled();
+    reduced = false;
+    const manual = open("/");
+    const name = "Check the sample transcript at 18:27";
+    act(() => {
+      visibilityChanged([{ isIntersecting: false, intersectionRatio: 0 }]);
+      jest.advanceTimersByTime(2000);
+    });
+    expect(button(name)).toHaveAttribute("aria-expanded", "false");
+    act(() => {
+      visibilityChanged([{ isIntersecting: true, intersectionRatio: 1 }]);
+      jest.advanceTimersByTime(650);
+    });
+    expect(manual.container.querySelector(".or-landing-demo-pointer")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.pointerDown(button(name));
+    act(() => jest.advanceTimersByTime(2000));
+    expect(button(name)).toHaveAttribute("aria-expanded", "false");
+    expect(manual.container.querySelector(".or-landing-demo-pointer")).toBeNull();
+    manual.unmount();
+
+    const auto = open("/");
+    act(() => {
+      visibilityChanged([{ isIntersecting: true, intersectionRatio: 1 }]);
+      jest.advanceTimersByTime(1700);
+    });
+    expect(button(name)).toHaveAttribute("aria-expanded", "true");
+    expect(button(name)).not.toHaveFocus();
+    expect(auto.container.querySelector(".or-landing-demo-pointer")).toBeNull();
+    auto.unmount();
+    observe.mockClear();
+    open("/");
+    expect(observe).not.toHaveBeenCalled();
+  } finally {
+    window.IntersectionObserver = originalObserver;
+    window.matchMedia = originalMatch;
+    jest.useRealTimers();
+  }
 });
