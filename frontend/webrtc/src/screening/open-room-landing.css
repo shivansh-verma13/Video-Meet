@@ -9,7 +9,7 @@
 .or-shell .or-landing .or-landing-intro { max-width:40ch; font-size:clamp(1.05rem,1.6vw,1.32rem); color:var(--landing-muted); line-height:1.5; margin-bottom:1.45rem; }
 .or-landing-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1.15rem; }
 .or-shell .or-landing .sr-button { min-height:48px; background:var(--landing-accent); }
-.or-landing .or-landing-sample,.or-landing .or-landing-record-link { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; font-weight:700; text-underline-offset:.28em; }
+.or-landing .or-landing-sample { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; font-weight:700; text-underline-offset:.28em; }
 .or-landing .or-landing-sample { color:var(--landing-ink); }
 .or-shell .or-landing .or-landing-note { color:var(--landing-muted); margin:1rem 0 0; font-size:.9rem; }
 .or-landing-evidence { background:#eff1fa; border-radius:15px; padding:clamp(1rem,2.4vw,2rem); }
@@ -18,25 +18,18 @@
 .or-landing-paper { border:1px solid #d5d9eb; background:white; border-radius:12px; padding:clamp(1.15rem,2.3vw,2rem); }
 .or-shell .or-landing-paper h2 { font-size:clamp(1.65rem,2.7vw,2.45rem); letter-spacing:-.045em; line-height:1.05; margin:1.05rem 0 1.35rem; }
 .or-shell .or-landing-paper p { margin:.4rem 0 0; color:var(--landing-muted); }
-.or-shell .or-landing-paper .or-landing-decision { color:var(--landing-ink); }
-.or-landing-citation { border-block:1px solid var(--landing-rule); margin:1.55rem 0 .35rem; padding:1rem 0; }
+.or-landing-paper .or-landing-disclosure { display:inline-flex; align-items:center; min-height:44px; border:1px solid var(--landing-rule); border-radius:7px; background:#f5f6fc; color:var(--landing-accent); padding:.45rem .75rem; font:inherit; font-weight:650; cursor:pointer; }
+.or-landing-paper > .or-landing-disclosure { margin-top:1.1rem; }
+.or-landing-paper .or-landing-disclosure:hover { border-color:var(--landing-accent); }
+.or-landing-recap { margin-top:1.1rem; }
+.or-landing-recap dl { margin:0; }
+.or-landing-recap dl > div { border-top:1px solid var(--landing-rule); padding:.65rem 0; }
+.or-landing-recap dt { color:var(--landing-muted); font:400 .75rem/1.4 ui-monospace,Consolas,monospace; text-transform:uppercase; }
+.or-landing-recap dd { margin:.25rem 0 0; line-height:1.45; }
+.or-landing-citation { border-top:1px solid var(--landing-rule); margin-top:.25rem; padding-top:.8rem; }
 .or-landing-paper figure { margin:0; }
-.or-landing-source { position:relative; display:flex; align-items:center; gap:.6rem; }
-.or-landing-timestamp { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; border:1px solid transparent; background:#e9edfd; color:var(--landing-accent); padding:.32rem .65rem; font:400 .8rem ui-monospace,monospace; border-radius:5px; cursor:pointer; }
-.or-landing-timestamp:hover,.or-landing-timestamp[aria-expanded="true"] { border-color:var(--landing-accent); }
-.or-landing-caret { line-height:1; font-size:1rem; }
-.or-landing-timestamp[aria-expanded="true"] .or-landing-caret { transform:rotate(180deg); }
-.or-landing-demo-pointer { position:absolute; inset-inline-start:3.5rem; top:66%; pointer-events:none; animation:or-citation-pointer 1050ms ease-in-out both; }
-@keyframes or-citation-pointer {
-  0% { opacity:0; transform:translate(48px,14px); }
-  45%, 65% { opacity:1; transform:translate(0,0); }
-  80% { opacity:1; transform:scale(.84); }
-  100% { opacity:0; transform:scale(1); }
-}
-@media (prefers-reduced-motion: reduce) { .or-landing-demo-pointer { display:none; } }
 .or-shell .or-landing-paper blockquote { margin:1.05rem 0 .8rem; font-size:clamp(1.08rem,1.8vw,1.4rem); line-height:1.38; border:0; padding:0; background:none; color:var(--landing-ink); }
 .or-landing-paper figcaption { color:var(--landing-muted); font-size:.9rem; }
-.or-landing .or-landing-record-link { color:var(--landing-accent); }
 .or-landing-flow { border-top:1px solid var(--landing-ink); margin-top:clamp(2.5rem,4.5vw,4.25rem); padding-top:1.35rem; }
 .or-shell .or-landing-flow h2 { font-size:clamp(1.45rem,2.4vw,1.95rem); letter-spacing:-.035em; }
 .or-landing-flow ol { list-style:none; padding:0; margin:1.9rem 0 0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.4rem; }
