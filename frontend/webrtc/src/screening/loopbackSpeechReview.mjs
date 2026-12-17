@@ -41,8 +41,24 @@ export function createLoopbackSpeechReview({
     const isCurrent = () => !closed && inFlight === controller && !controller.signal.aborted;
     try {
       const response = await write(path, data, controller.signal);
-      if (!response.ok || !isCurrent()) return null;
+      if (!response.ok || !isCurrent()) {
+        if (isCurrent() && ["recap","recap-withdraw"].includes(path)) scope=prior;
+        return null;
+      }
       const result = await response.json();
+      if (path === "recap") {
+        scope = prior;
+        if (!isCurrent() || !id(result?.roomId) || !id(result.epoch) ||
+            !Number.isSafeInteger(result.revision) || result.revision < 0 ||
+            !Array.isArray(result.evidence) || result.evidence.length > 1000 ||
+            !result.evidence.every(row => id(row?.segmentId) && typeof row.text === "string" && row.text.length <= 1000)) return null;
+        return {roomId:result.roomId, epoch:result.epoch, revision:result.revision,
+          evidence:result.evidence.map(({segmentId,text}) => ({segmentId,text}))};
+      }
+      if (path === "recap-withdraw") {
+        scope = prior;
+        return isCurrent() && result?.withdrawn === true ? {withdrawn:true} : null;
+      }
       if (path === "recap-consent") {
         if (!isCurrent() || result?.approved !== true || result.retentionHours !== 24) return null;
         scope = prior;
@@ -58,7 +74,10 @@ export function createLoopbackSpeechReview({
       scope = { roomId: result.roomId, epoch: result.epoch, fictional: true,
         granted: result.granted, consented: result.consented };
       return { ...scope };
-    } catch { return null; }
+    } catch {
+      if (isCurrent() && ["recap","recap-withdraw"].includes(path)) scope=prior;
+      return null;
+    }
     finally { if (inFlight === controller) inFlight = null; }
   }
 
@@ -77,6 +96,11 @@ export function createLoopbackSpeechReview({
         return Promise.resolve(null);
       }
       return control("recap-consent", { roomId: scope.roomId, epoch: scope.epoch, approveRetention: true });
+    },
+    readRetainedRecap: () => control("recap", {}),
+    withdrawRetainedRecap({roomId,epoch,revision} = {}) {
+      if (!id(roomId) || !id(epoch) || !Number.isSafeInteger(revision) || revision < 0) return Promise.resolve(null);
+      return control("recap-withdraw", {roomId,epoch,revision});
     },
     openSpeech: onReceipt => bridge.open(onReceipt),
     openAnswer: () => bridge.openAnswer(),

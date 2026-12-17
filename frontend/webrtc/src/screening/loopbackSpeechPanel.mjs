@@ -38,7 +38,14 @@ export function mountLoopbackSpeechPanel(container, options = {}) {
   const approveRetention = append("button", recap, "Approve 24-hour recap retention");
   const recapStatus = append("p", recap);
   recapStatus.setAttribute("role", "status");
-  let approved = false;
+  const retained = append("section", panel);
+  append("h3", retained, "Retained recap evidence");
+  const loadRecap = append("button", retained, "Open approved recap");
+  const withdrawRecap = append("button", retained, "Remove recap for both participants");
+  const retainedStatus = append("p", retained);
+  retainedStatus.setAttribute("role","status");
+  const evidence = append("div", retained);
+  let latest = null, approved = false;
   let busy = false, closed = false, receipt = null, localScope = null, stream, answers;
 
   function clear() { results.replaceChildren(); }
@@ -53,7 +60,8 @@ export function mountLoopbackSpeechPanel(container, options = {}) {
     localScope = current;
     consent.textContent = current?.granted ? "Withdraw transcript consent" : "Allow fictional transcript";
     consent.disabled = busy || !current;
-    refresh.disabled = busy;
+    refresh.disabled = loadRecap.disabled = busy;
+    withdrawRecap.disabled = busy || !latest;
     approveRetention.disabled = busy || !current?.consented || approved;
     add.disabled = busy || !current?.consented || !!receipt;
     input.disabled = ask.disabled = busy || !current?.consented || !receipt;
@@ -98,6 +106,28 @@ export function mountLoopbackSpeechPanel(container, options = {}) {
     approved = !!result;
     if (approved) recapStatus.textContent = "Your approval was recorded. This does not create a recap.";
     else status.textContent = "Recap approval wasn’t confirmed. Check call status.";
+  }));
+  loadRecap.addEventListener("click", () => run(async () => {
+    latest = null;
+    evidence.replaceChildren();
+    const result = await review.readRetainedRecap();
+    if (closed) return;
+    latest = result;
+    retainedStatus.textContent = result ? "Approved fictional transcript evidence." : "No retained recap is available.";
+    for (const row of result?.evidence ?? []) {
+      const figure = append("figure",evidence);
+      append("blockquote",figure,row.text);
+      append("figcaption",figure,"Transcript revision " + result.revision + " · Segment " + row.segmentId);
+    }
+  }));
+  withdrawRecap.addEventListener("click", () => run(async () => {
+    const prior = latest;
+    if (!prior) return;
+    latest = null;
+    evidence.replaceChildren();
+    const result = await review.withdrawRetainedRecap(prior);
+    if (!closed) retainedStatus.textContent = result ? "Recap removed for both participants."
+      : "Removal wasn’t confirmed. Reopen the recap to check.";
   }));
   add.addEventListener("click", () => run(async () => {
     const state = await review.refresh();
