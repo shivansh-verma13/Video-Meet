@@ -1,5 +1,6 @@
 import {createPublicCallClient} from "./live/public-call-client.js";
 import { validSignalingOrigin } from "./live/live-config.js";
+import { createMeetingAiApi } from "./screening/meetingAiApi.js";
 import { createVideoMeetAuth } from "./screening/videoMeetAuth.js";
 
 // Product mode must be explicitly advertised by this deployment, never inferred from a URL or sample state.
@@ -27,7 +28,9 @@ export async function loadVideoMeetConfig({ offline = false, origin, fetchImpl, 
     const liveCallConfig = netlifyPilot && allowPublicCalling
       ? {signalingUrl:config.signalingOrigin,...createPublicCallClient(fetchImpl)}
       : {signalingUrl:config.callMode==="off" || config.callMode==="public-pilot" ? null : origin};
+    const meetingAi = !requireNetlifyAuth && createMeetingAiApi({ origin, config, fetchImpl });
     return {
+      ...(meetingAi && { meetingAi }),
       productMode: true,
       authClient: createVideoMeetAuth({ fetchImpl }),
       liveCallConfig,

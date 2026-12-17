@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import MeetingAiPilot from "./MeetingAiPilot.jsx";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { base, decisions, defaultRecap, sampleNotePath, source, recordSource } from "./fixtures.js";
 import "./screening.css";
@@ -53,7 +54,7 @@ function Controls({ mic, camera, setMic, setCamera, active }) {
     {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
   </div>;
 }
-function AccountWorkspace({ username, liveAvailable }) {
+function AccountWorkspace({ username, userId, liveAvailable, meetingAi }) {
   return <>
     <Header eyebrow="VideoMeet account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
     <div className="or-workroom">
@@ -65,6 +66,7 @@ function AccountWorkspace({ username, liveAvailable }) {
         <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink>
       </section>
     </div>
+    {meetingAi && <MeetingAiPilot key={userId} api={meetingAi} userId={userId} />}
     <section className="or-followups"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
   </>;
 }
@@ -221,7 +223,7 @@ function PortfolioAccess({ kind, portfolio }) {
   </>;
 }
 
-export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio, signupEnabled, accountDeletionEnabled = false } = {}) {
+export default function ScreeningRoom({ productMode, authClient, meetingAi, exportClient, liveCallConfig, portfolio, signupEnabled, accountDeletionEnabled = false } = {}) {
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
@@ -282,7 +284,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
-        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} /> : <Navigate to={base + "/sign-in"} replace />} />}
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} userId={auth.session.user.id} liveAvailable={liveAvailable} meetingAi={meetingAi} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
