@@ -77,7 +77,7 @@ export function createFictionalSpeechBridge({
         },
       };
     },
-    open() {
+    open(onReceipt) {
       const captured = current();
       if (!captured) return null;
       const streamId = uuid();
@@ -98,7 +98,15 @@ export function createFictionalSpeechBridge({
               signal: controller.signal, headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...captured, streamId, ordinal: segment.ordinal, text: segment.text }),
             });
-            return response.ok === true && !controller.signal.aborted && same(captured, current());
+            const stillAllowed = () => !controller.signal.aborted && same(captured, current());
+            if (response.ok !== true || !stillAllowed()) return false;
+            if (typeof onReceipt === "function") {
+              const result = await response.json();
+              if (!stillAllowed() || !id(result?.segmentId) ||
+                  !Number.isSafeInteger(result?.revision) || result.revision < 0) return false;
+              onReceipt({ revision: result.revision, segmentId: result.segmentId });
+            }
+            return true;
           } catch { return false; }
           finally { inFlight = false; }
         },

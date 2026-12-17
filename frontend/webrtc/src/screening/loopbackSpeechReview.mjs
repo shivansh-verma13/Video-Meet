@@ -66,7 +66,7 @@ export function createLoopbackSpeechReview({
           typeof granted !== "boolean") return Promise.resolve(null);
       return control("consent", { roomId: scope.roomId, epoch: scope.epoch, granted });
     },
-    openSpeech: () => bridge.open(),
+    openSpeech: onReceipt => bridge.open(onReceipt),
     openAnswer: () => bridge.openAnswer(),
     invalidate: retire,
     close() { closed = true; retire(); },
