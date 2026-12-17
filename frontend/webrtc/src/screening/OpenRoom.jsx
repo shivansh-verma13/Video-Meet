@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { base, recordSource, sampleMeeting } from "./fixtures.js";
+import { base, decisions, recordSource, sampleMeeting } from "./fixtures.js";
 import wire from "./open-room-assets/wire.svg";
 import "./open-room.css";
 import "./open-room-landing.css";
@@ -14,85 +14,38 @@ export function RoomBrand() {
   </Link>;
 }
 
-let sampleCitationDemonstrated = false;
+function SampleRecap() {
+  const [recapVisible, setRecapVisible] = useState(false);
+  const [transcriptVisible, setTranscriptVisible] = useState(false);
+  const recapId = useId();
+  const transcriptId = useId();
 
-function SampleCitation() {
-  const [expanded, setExpanded] = useState(false);
-  const [showPointer, setShowPointer] = useState(false);
-  const [interacted, setInteracted] = useState(false);
-  const target = useRef(null);
-  const stopDemo = useRef(null);
-  const id = useId();
+  function toggleRecap() {
+    if (recapVisible) setTranscriptVisible(false);
+    setRecapVisible(!recapVisible);
+  }
 
-  useEffect(() => {
-    if (sampleCitationDemonstrated || interacted || !window.IntersectionObserver || !window.matchMedia) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reducedMotion.matches) return;
-    let introTimer, clickTimer, canceled = false;
-    function reset() {
-      clearTimeout(introTimer);
-      clearTimeout(clickTimer);
-      introTimer = clickTimer = undefined;
-      setShowPointer(false);
-    }
-    const observer = new window.IntersectionObserver(entries => {
-      if (canceled) return;
-      if (!entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= .75)) {
-        reset();
-        return;
-      }
-      if (introTimer !== undefined || clickTimer !== undefined) return;
-      introTimer = window.setTimeout(() => {
-        introTimer = undefined;
-        if (canceled) return;
-        setShowPointer(true);
-        clickTimer = window.setTimeout(() => {
-          if (canceled) return;
-          sampleCitationDemonstrated = true;
-          stop();
-          setExpanded(true);
-        }, 1050);
-      }, 600);
-    }, { threshold: .75 });
-    function dispose() {
-      canceled = true;
-      reset();
-      observer.disconnect();
-      window.removeEventListener("pointerdown", stop, true);
-      window.removeEventListener("keydown", stop, true);
-      reducedMotion.removeEventListener?.("change", stop);
-      stopDemo.current = null;
-    }
-    function stop() {
-      dispose();
-      setInteracted(true);
-    }
-    stopDemo.current = stop;
-    observer.observe(target.current);
-    window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("keydown", stop, true);
-    reducedMotion.addEventListener?.("change", stop);
-    return dispose;
-  }, [interacted]);
-
-  return <div className="or-landing-citation">
-    <div className="or-landing-source" ref={target}>
-      <button type="button" className="or-landing-timestamp" aria-expanded={expanded} aria-controls={id}
-        aria-label={`Check the sample transcript at ${recordSource.timestamp}`}
-        onFocus={() => stopDemo.current?.()}
-        onClick={() => {
-          stopDemo.current?.();
-          setInteracted(true);
-          setExpanded(current => !current);
-        }}>{recordSource.timestamp}<span className="or-landing-caret" aria-hidden="true">⌄</span></button>
-      <span className="or-landing-label">Check the source</span>
-      {showPointer && <svg className="or-landing-demo-pointer" width="24" height="28" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M4 2v20l5-4 3 7 4-2-3-7h7z" fill="#2539c7" stroke="white" strokeWidth="1.5" strokeLinejoin="round" /></svg>}
+  return <>
+    <button type="button" className="or-landing-disclosure" aria-expanded={recapVisible}
+      aria-controls={recapId} onClick={toggleRecap}>{recapVisible ? "Hide sample recap" : "Show sample recap"}</button>
+    <div className="or-landing-recap" id={recapId} hidden={!recapVisible}>
+      <dl>
+        <div><dt>Decided</dt><dd>{sampleMeeting.decision}</dd></div>
+        <div><dt>Still open</dt><dd>{sampleMeeting.openItem}</dd></div>
+        <div><dt>Suggested next step · Not approved</dt><dd>{decisions[1].text}.</dd></div>
+      </dl>
+      <div className="or-landing-citation">
+        <button type="button" className="or-landing-disclosure" aria-expanded={transcriptVisible}
+          aria-controls={transcriptId} onClick={() => setTranscriptVisible(current => !current)}>
+          {transcriptVisible ? "Hide" : "Show"} transcript · {recordSource.timestamp}
+        </button>
+        <figure id={transcriptId} hidden={!transcriptVisible}>
+          <blockquote>“{recordSource.text}”</blockquote>
+          <figcaption>{recordSource.speaker} · Transcript excerpt</figcaption>
+        </figure>
+      </div>
     </div>
-    <figure id={id} hidden={!expanded}>
-      <blockquote>“{recordSource.text}”</blockquote>
-      <figcaption>{recordSource.speaker} · Transcript excerpt</figcaption>
-    </figure>
-  </div>;
+  </>;
 }
 
 export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, signupEnabled, liveAvailable }) {
@@ -130,10 +83,8 @@ export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, si
         <article className="or-landing-paper" aria-labelledby="open-room-record">
           <p className="or-landing-label">{sampleMeeting.title}</p>
           <h2 id="open-room-record">What did we decide?</h2>
-          <p className="or-landing-decision"><strong>{sampleMeeting.decision}</strong></p>
-          <p>{sampleMeeting.openItem}</p>
-          <SampleCitation />
-          <Link className="or-landing-record-link" to={base + "/record"}>Open the sample recap <span aria-hidden="true">↗</span></Link>
+          <p>A short recap of the gallery opening plan, with the original words behind it.</p>
+          <SampleRecap />
         </article>
       </div>
     </section>
