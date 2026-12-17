@@ -4,6 +4,7 @@ import { observeVideoFrame } from "./observeVideoFrame";
 import { base } from "../screening/fixtures";
 import { LoadingMark } from "../screening/LoadingStatus.jsx";
 import { validSignalingOrigin } from "./live-config";
+import PrivateTranscriptReview from "./PrivateTranscriptReview";
 import { LiveCallContext, LiveCallProvider } from "./LiveCallProvider";
 
 function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, camOff = false }) {
@@ -78,7 +79,7 @@ function CallTimeRemaining({ expiresAt, shared = false }) {
   </div>;
 }
 
-function CallControls({ stop, leaseExpiresAt }) {
+function CallControls({ stop, leaseExpiresAt, transcriptReview }) {
   const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
   const [id, setId] = useState("");
   const [muted, setMuted] = useState(false);
@@ -150,11 +151,13 @@ function CallControls({ stop, leaseExpiresAt }) {
         </form>
       </section>
     </div>
+    {transcriptReview && <PrivateTranscriptReview transport={transcriptReview} track={stream?.getAudioTracks()?.[0]}
+      inCall={callAccepted&&peerConnected} connected={!!me} muted={muted} />}
     <button type="button" className="sr-button sr-secondary" onClick={stop}>Stop live setup</button>
   </>;
 }
 
-export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket }) {
+export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket, transcriptReview }) {
   const [setup, setSetup] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
@@ -180,7 +183,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
   async function start(){
     if (pending.current || setup) return;
     setError("");
-    if (!prepareRelay) {setSetup({});return;}
+    if (!prepareRelay) {setSetup(transcriptReview?{relayConfig:{iceServers:[]}}:{});return;}
     const job={abort:new AbortController(),timer:null};
     pending.current=job;
     setPreparing(true);
@@ -212,7 +215,7 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
   return <>
     <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
     {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket} leaseExpiresAt={setup.expiresAt}>
-      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} />
+      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} transcriptReview={transcriptReview} />
     </LiveCallProvider>
       : <><p className="sr-live-status" role="status">{preparing ? "Preparing the call relay. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup."}</p>
         {prepareRelay && !preparing && !error && <p>After setup, you’ll see how much time is available before you call or answer.</p>}

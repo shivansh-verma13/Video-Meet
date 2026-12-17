@@ -130,3 +130,16 @@ test("staging keyword rehearsal requires matching labeled status and results", a
   assert.equal((await api.run("answer",{query:"fictional"})).status,"no_answer");
   await assert.rejects(api.run("notes-export",{proposalId:"fictional-01"}));
 });
+
+test("private real speech appears only on the exact tagged staging deployment", async () => {
+  const privateOrigin="https://videomeet-ai-staging.onrender.com";
+  const settings={...product,callMode:"private-ai-review",meetingAI:{...product.meetingAI,
+    deployment:"private-staging",liveSpeech:"consented-local-v1"}};
+  const local=await loadVideoMeetConfig({origin:privateOrigin,fetchImpl:()=>response(settings)});
+  assert.equal(local.liveCallConfig.signalingUrl,privateOrigin);
+  assert.equal(typeof local.liveCallConfig.transcriptReview.scope,"function");
+  const copied=await loadVideoMeetConfig({origin,fetchImpl:()=>response(settings)});
+  assert.deepEqual(copied.liveCallConfig,{signalingUrl:null});
+  const off=await loadVideoMeetConfig({origin:privateOrigin,fetchImpl:()=>response({...settings,callMode:"off"})});
+  assert.deepEqual(off.liveCallConfig,{signalingUrl:null});
+});

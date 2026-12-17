@@ -1,6 +1,7 @@
 import {createPublicCallClient} from "./live/public-call-client.js";
 import { validSignalingOrigin } from "./live/live-config.js";
 import { createMeetingAiApi } from "./screening/meetingAiApi.js";
+import { createLiveSpeechTransport } from "./screening/liveSpeechTransport.mjs";
 import { createVideoMeetAuth } from "./screening/videoMeetAuth.js";
 
 // Product mode must be explicitly advertised by this deployment, never inferred from a URL or sample state.
@@ -25,9 +26,13 @@ export async function loadVideoMeetConfig({ offline = false, origin, fetchImpl, 
       config.signalingOrigin==="https://videomeet-portfolio-accounts.onrender.com";
     if (signal?.aborted || config?.mode !== "product" ||
         (requireNetlifyAuth && !netlifyPilot && (config.callMode !== "off" || config.relayMode != null))) return unavailable();
+    const transcriptReview = !requireNetlifyAuth && config.callMode==="private-ai-review"
+      ? createLiveSpeechTransport({origin,config,fetcher:fetchImpl}) : null;
     const liveCallConfig = netlifyPilot && allowPublicCalling
       ? {signalingUrl:config.signalingOrigin,...createPublicCallClient(fetchImpl)}
-      : {signalingUrl:config.callMode==="off" || config.callMode==="public-pilot" ? null : origin};
+      : config.callMode==="private-ai-review"
+        ? {signalingUrl:transcriptReview?origin:null,...(transcriptReview&&{transcriptReview})}
+        : {signalingUrl:config.callMode==="off" || config.callMode==="public-pilot" ? null : origin};
     const meetingAi = !requireNetlifyAuth && createMeetingAiApi({ origin, config, fetchImpl });
     return {
       ...(meetingAi && { meetingAi }),
