@@ -97,6 +97,9 @@
 .vm-stage-consent .sr-button { min-height: 44px; }
 .vm-stage-consent > div:last-child { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 720px) {
+  .sr-shell--live:has(.vm-open-stage) .sr-top { height: auto; min-height: 53px; gap: .5rem; }
+  .sr-shell--live:has(.vm-open-stage) .sr-account-links { gap: 0 .5rem; }
+  .sr-shell--live:has(.vm-open-stage) .sr-account-links a { font-size: .74rem; }
   .sr-shell--live { --vm-stage-dock-reserve: 8.5rem; }
   .vm-open-stage, .vm-open-stage--transcript { grid-template-columns: minmax(0, 1fr); }
   .vm-open-stage .sr-live-canvas { aspect-ratio: 4 / 3; max-height: max(12rem, calc(100svh - 17rem)); }
