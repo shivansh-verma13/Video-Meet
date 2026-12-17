@@ -19,9 +19,21 @@
 .or-shell .or-landing-paper h2 { font-size:clamp(1.65rem,2.7vw,2.45rem); letter-spacing:-.045em; line-height:1.05; margin:1.05rem 0 1.35rem; }
 .or-shell .or-landing-paper p { margin:.4rem 0 0; color:var(--landing-muted); }
 .or-shell .or-landing-paper .or-landing-decision { color:var(--landing-ink); }
-.or-landing-paper figure { border-block:1px solid var(--landing-rule); margin:1.55rem 0 .35rem; padding:1.35rem 0 1.15rem; }
-.or-landing-source { display:flex; align-items:center; gap:.6rem; }
-.or-landing-timestamp { background:#e9edfd; color:var(--landing-accent); padding:.32rem .5rem; font:400 .8rem ui-monospace,monospace; border-radius:5px; }
+.or-landing-citation { border-block:1px solid var(--landing-rule); margin:1.55rem 0 .35rem; padding:1rem 0; }
+.or-landing-paper figure { margin:0; }
+.or-landing-source { position:relative; display:flex; align-items:center; gap:.6rem; }
+.or-landing-timestamp { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; border:1px solid transparent; background:#e9edfd; color:var(--landing-accent); padding:.32rem .65rem; font:400 .8rem ui-monospace,monospace; border-radius:5px; cursor:pointer; }
+.or-landing-timestamp:hover,.or-landing-timestamp[aria-expanded="true"] { border-color:var(--landing-accent); }
+.or-landing-caret { line-height:1; font-size:1rem; }
+.or-landing-timestamp[aria-expanded="true"] .or-landing-caret { transform:rotate(180deg); }
+.or-landing-demo-pointer { position:absolute; inset-inline-start:3.5rem; top:66%; pointer-events:none; animation:or-citation-pointer 1050ms ease-in-out both; }
+@keyframes or-citation-pointer {
+  0% { opacity:0; transform:translate(48px,14px); }
+  45%, 65% { opacity:1; transform:translate(0,0); }
+  80% { opacity:1; transform:scale(.84); }
+  100% { opacity:0; transform:scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .or-landing-demo-pointer { display:none; } }
 .or-shell .or-landing-paper blockquote { margin:1.05rem 0 .8rem; font-size:clamp(1.08rem,1.8vw,1.4rem); line-height:1.38; border:0; padding:0; background:none; color:var(--landing-ink); }
 .or-landing-paper figcaption { color:var(--landing-muted); font-size:.9rem; }
 .or-landing .or-landing-record-link { color:var(--landing-accent); }
