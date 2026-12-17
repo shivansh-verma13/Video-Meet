@@ -18,8 +18,8 @@ test("a signed-out VideoMeet user can use the workspace without visiting Notes",
   expect(screen.getByRole("link",{name:"Sign in to VideoMeet"})).toBeVisible();
   expect(screen.queryByRole("button",{name:"Open Notes to review"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("link",{name:"Exit sample"}));
-  fireEvent.click(screen.getByRole("link",{name:"Try a sample meeting"}));
-  expect(screen.getByRole("heading",{name:"Northline design review"})).toBeVisible();
+  fireEvent.click(screen.getByRole("link",{name:"Explore the sample"}));
+  expect(screen.getByRole("heading",{name:"After Hours: Gallery Opening"})).toBeVisible();
   expect(env.open).not.toHaveBeenCalled();
   expect(env.createRequest).not.toHaveBeenCalled();
 });
@@ -51,20 +51,20 @@ test("explicit export registers only the approved recap and selected tasks, then
     windowRef, notesOrigin: origin, approveRecap, createRequest,
   }} />} /></Routes></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Edited fictional decision" } });
-  fireEvent.click(screen.getByLabelText("Ask Maya to confirm Friday delivery"));
+  fireEvent.click(screen.getByLabelText("Ask Inez to confirm the print deadline"));
   fireEvent.click(screen.getByRole("button", { name: "Approve recap and tasks" }));
   fireEvent.click(screen.getByRole("link", { name: "Save to Notes" }));
   expect(screen.getByText("Edited fictional decision")).toBeVisible();
-  expect(screen.getByText("Share the courtyard photo with Maya")).toBeVisible();
-  expect(screen.queryByText("Ask Maya to confirm Friday delivery")).not.toBeInTheDocument();
+  expect(screen.getByText("Send the entrance sign proof to Inez")).toBeVisible();
+  expect(screen.queryByText("Ask Inez to confirm the print deadline")).not.toBeInTheDocument();
   expect(approveRecap).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Open Notes to review" }));
   await waitFor(() => expect(createRequest).toHaveBeenCalledTimes(1));
   expect(approveRecap).toHaveBeenCalledWith({
-    title: "Northline design review",
-    body: "Edited fictional decision\n\nSelected follow-ups:\n• Share the courtyard photo with Maya",
-    sources: [{ meetingId: "fictional-northline-review", segmentId: "delivery-1107" }],
-    tasks: ["Share the courtyard photo with Maya"],
+    title: "After Hours: Gallery Opening",
+    body: "Edited fictional decision\n\nSelected follow-ups:\n• Send the entrance sign proof to Inez",
+    sources: [{ meetingId: "fictional-after-hours-opening", segmentId: "print-deadline-1107" }],
+    tasks: ["Send the entrance sign proof to Inez"],
   }, expect.any(AbortSignal));
   expect(createRequest).toHaveBeenCalledWith({ proposalId: "server-recap-1", signal: expect.any(AbortSignal) });
   await act(async () => { receive({ origin, source: popup, data: { type: "notes-export:ready" } }); });

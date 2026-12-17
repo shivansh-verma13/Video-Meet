@@ -53,15 +53,15 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 test("default and invalid configurations leave the existing sample untouched", () => {
   render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
-  expect(screen.getByRole("heading", { name: "Meet on video. See how it works." })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Join a live call" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "A meeting you can actually use afterward." })).toBeVisible();
+  expect(screen.queryByRole("link", { name: /start a room|join a live call/i })).not.toBeInTheDocument();
   expect(capture).not.toHaveBeenCalled();
   expect(mockSockets).toHaveLength(0);
 });
 
 test("explicit setup gates synthetic media, handles answer/hang up/call again, and stops media on leave", async () => {
   render(<MemoryRouter initialEntries={["/"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("link", { name: "Join a live call" }));
+  fireEvent.click(screen.getByRole("link", { name: "Start a room" }));
   expect(await screen.findByRole("heading", { name: "Live call" })).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.queryByText(/generated summary/i)).not.toBeInTheDocument();
@@ -72,6 +72,8 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   expect(await screen.findByText("Ready to call.")).toBeVisible();
   expect(capture).toHaveBeenCalledWith({ audio: true, video: true });
   expect(screen.getByLabelText("Your camera").srcObject).toBe(mockStream);
+  expect(screen.queryByRole("button", { name: "Captions" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Transcript" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("My call ID")).toHaveValue("my-call-id");
   fireEvent.click(screen.getByRole("button", { name: "Mute microphone" }));
   expect(audio.enabled).toBe(false);
@@ -99,6 +101,34 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   await act(async () => mockPeers[0].handlers.connect());
   expect(screen.getByText("Call connected.")).toBeVisible();
   expect(screen.queryByText("Call controls are below.")).not.toBeInTheDocument();
+  const sendsBeforePin = mockSockets[0].emit.mock.calls.length;
+  const stage = participantMedia.closest("[data-layout]");
+  const localVideo = screen.getByLabelText("Your camera");
+  const remotePin = screen.getByRole("button", { name: "Unpin other participant’s video" });
+  const localPin = screen.getByRole("button", { name: "Pin my video" });
+  expect(stage).toHaveAttribute("data-layout", "remote-pinned");
+  expect(remotePin).toHaveAttribute("aria-pressed", "true");
+  expect(localPin).toHaveAttribute("aria-pressed", "false");
+  localPin.focus();
+  fireEvent.click(localPin);
+  expect(stage).toHaveAttribute("data-layout", "both-pinned");
+  expect(screen.getByRole("button", { name: "Unpin my video" })).toBe(localPin);
+  expect(localPin).toHaveFocus();
+  expect(localPin).toHaveAttribute("aria-pressed", "true");
+  remotePin.focus();
+  fireEvent.click(remotePin);
+  expect(stage).toHaveAttribute("data-layout", "self-pinned");
+  expect(screen.getByRole("button", { name: "Pin other participant’s video" })).toBe(remotePin);
+  expect(remotePin).toHaveFocus();
+  expect(remotePin).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(localPin);
+  expect(stage).toHaveAttribute("data-layout", "gallery");
+  expect(localPin).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByLabelText("Other participant’s video")).toBe(participantMedia);
+  expect(screen.getByLabelText("Your camera")).toBe(localVideo);
+  expect(participantMedia.srcObject).toBe(remote);
+  expect(localVideo.srcObject).toBe(mockStream);
+  expect(mockSockets[0].emit).toHaveBeenCalledTimes(sendsBeforePin);
   await act(async () => mockSockets[0].handlers.callended({ callId: "unrelated" }));
   expect(screen.getByText("Call connected.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hang up" }));
@@ -222,12 +252,18 @@ test("a late presented frame permits connection; stale frame after hang-up canno
     expect(screen.getByText("Call connected.")).toBeVisible();
     act(() => jest.advanceTimersByTime(6000));
     expect(screen.getByText("Call connected.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Pin my video" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unpin other participant’s video" }));
+    expect(screen.getByLabelText("Your camera").closest("[data-layout]")).toHaveAttribute("data-layout", "self-pinned");
     fireEvent.click(screen.getByRole("button",{name:"Hang up"}));
     const second=accept("reverse");
     act(() => first());
     expect(screen.queryByText("Call connected.")).not.toBeInTheDocument();
     act(() => second());
     expect(screen.getByText("Call connected.")).toBeVisible();
+    expect(screen.getByLabelText("Your camera").closest("[data-layout]")).toHaveAttribute("data-layout", "remote-pinned");
+    expect(screen.getByRole("button", { name: "Pin my video" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Unpin other participant’s video" })).toHaveAttribute("aria-pressed", "true");
   } finally {
     jest.useRealTimers();
     delete HTMLVideoElement.prototype.requestVideoFrameCallback;
@@ -337,4 +373,34 @@ test("public caller uses server ack, does not lengthen a deadline on later accep
     jest.useRealTimers();
     if(prior)Object.defineProperty(window,"crypto",prior);else delete window.crypto;
   }
+});
+
+test("authorized caption presentation does not show text before consent and closes the optional drawer without changing the call", async () => {
+  const captionCapability = { available: true, consentRequested: true, enabled: false,
+    segments: [{ id: "fictional-line", speaker: "Other participant", time: "00:02", text: "Fictional caption line." }],
+    onAllow: jest.fn(), onDecline: jest.fn(), onToggle: jest.fn() };
+  const view = () => <MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl, captionCapability }} /></MemoryRouter>;
+  const { rerender } = render(view());
+  expect(screen.queryByRole("button", { name: "Captions" })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Start camera and microphone" }));
+  await screen.findByText("Ready to call.");
+  act(() => mockSockets[0].handlers.calluser({ callId: "captions-call", from: "other", signal: { offer: "fixture" } }));
+  fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
+  fireEvent.click(screen.getByRole("button", { name: "Transcript" }));
+  expect(screen.getByRole("complementary", { name: "Transcript" })).toBeVisible();
+  expect(screen.queryByText("Fictional caption line.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Allow captions" }));
+  expect(captionCapability.onDecline).toHaveBeenCalledTimes(1);
+  expect(captionCapability.onAllow).toHaveBeenCalledTimes(1);
+  captionCapability.enabled = true;
+  captionCapability.consentRequested = false;
+  rerender(view());
+  expect(screen.getAllByText("Fictional caption line.")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Close transcript" }));
+  expect(screen.queryByRole("complementary", { name: "Transcript" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Transcript" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Hang up" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Hang up" }));
+  expect(screen.queryByText("Fictional caption line.")).not.toBeInTheDocument();
 });
