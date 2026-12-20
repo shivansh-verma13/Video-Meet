@@ -43,6 +43,14 @@
   force = true
   signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
 
+# Read-only meeting prep. The origin returns 404 until the approved backend reader is enabled.
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/speech/retained-answer"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/speech/retained-answer"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
 # Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"
