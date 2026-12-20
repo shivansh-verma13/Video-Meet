@@ -51,6 +51,21 @@
   force = true
   signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
 
+# Exact signed call-consent routes. The backend rejects them by default.
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/call"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/call"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/call-consent"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/call-consent"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
 # Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"
