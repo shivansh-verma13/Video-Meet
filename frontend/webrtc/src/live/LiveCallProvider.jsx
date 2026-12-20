@@ -22,9 +22,24 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   const [mediaError, setMediaError] = useState(false);
   const [remoteStream, setRemoteStream] = useState(null);
   const [callClock, setCallClock] = useState(null);
+  const [deviceState, setDeviceState] = useState({ audio: false, video: false });
+  const [deviceBusy, setDeviceBusy] = useState({});
+  const [deviceError, setDeviceError] = useState("");
+  const [remoteCameraOff,setRemoteCameraOff]=useState(false);
 
   const socketRef = useRef(null);
   const current = useRef(null);
+  const localMedia = useRef(null);
+  const switching = useRef(new Set());
+  const blankVideoCleanup = useRef(null);
+  const cameraOffRef=useRef(false);
+
+  const announceCameraState=peer=>{
+    if(peer?.connected){
+      try{peer.send(cameraOffRef.current?"videomeet:camera-off":"videomeet:camera-on");}
+      catch{/* The call remains usable if this optional status cannot be sent. */}
+    }
+  };
 
   const finish = useCallback((notify = false, error = null, disposition = null) => {
     const active = current.current;
@@ -46,6 +61,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     setAnswering(false);
     setCall({});
     setRemoteStream(null);
+    setRemoteCameraOff(false);
     setCallAccepted(false);
     setCallEnded(Boolean(active));
   }, []);
@@ -83,7 +99,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       getMedia?.call(navigator.mediaDevices,{video:true,audio:true})
         .then(media=>{
           if (disposed || (getSocketTicket && !socket?.connected)) media.getTracks().forEach(track=>track.stop());
-          else {localStream=media;setStream(media);}
+          else {localStream=media;localMedia.current=media;setStream(media);}
         })
         .catch(()=>{if (!disposed) setMediaError(true);});
     };
@@ -108,6 +124,9 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       socket.on("disconnect", () => {
         setMe("");
         if (getSocketTicket) {
+          localMedia.current=null;
+          blankVideoCleanup.current?.();
+          blankVideoCleanup.current=null;
           localStream?.getTracks().forEach(track=>track.stop());
           setStream(null);
         }
@@ -163,9 +182,87 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       clearTimeout(active?.timeout);
       clearTimeout(active?.deadlineTimer);
       active?.peer?.destroy();
+      localMedia.current=null;
+      blankVideoCleanup.current?.();
+      blankVideoCleanup.current=null;
       localStream?.getTracks().forEach((track) => track.stop());
     };
   }, [finish, signalingUrl, startTimeout, getSocketTicket, applyCallDeadline]);
+
+  async function toggleDevice(kind) {
+    const media=localMedia.current;
+    if(!media||switching.current.has(kind)) return;
+    const oldTrack=kind==="audio"?media.getAudioTracks()[0]:media.getVideoTracks()[0];
+    if(!oldTrack)return;
+    switching.current.add(kind);
+    setDeviceBusy(prev=>({...prev,[kind]:true}));
+    setDeviceError("");
+    const turningOn=deviceState[kind];
+    let nextTrack;
+    let replacementCleanup;
+    try {
+      if(turningOn){
+        const acquired=await navigator.mediaDevices.getUserMedia({audio:kind==="audio",video:kind==="video"});
+        nextTrack=(kind==="audio"?acquired.getAudioTracks():acquired.getVideoTracks())[0];
+        acquired.getTracks().filter(track=>track!==nextTrack).forEach(track=>track.stop());
+        if(!nextTrack)throw Error("No device track");
+      }else{
+        // Stop the physical capture before starting any asynchronous work.
+        oldTrack.enabled=false;
+        oldTrack.stop();
+        setDeviceState(prev=>({...prev,[kind]:true}));
+        if(kind==="video"){
+          cameraOffRef.current=true;
+          announceCameraState(current.current?.peer);
+          // A locally generated black frame preserves video negotiation even when
+          // both participants enter a call with their cameras physically stopped.
+          const canvas=document.createElement("canvas");
+          canvas.width=640;canvas.height=360;
+          if(typeof canvas.captureStream==="function"){
+            const ctx=canvas.getContext("2d");
+            if(ctx){
+              const draw=()=>{ctx.fillStyle="#242f41";ctx.fillRect(0,0,canvas.width,canvas.height);};
+              draw();
+              const frames=canvas.captureStream(2);
+              nextTrack=frames.getVideoTracks()[0];
+              const timer=setInterval(draw,500);
+              replacementCleanup=()=>{clearInterval(timer);nextTrack?.stop();};
+            }
+          }
+        }
+      }
+      if(localMedia.current!==media){nextTrack?.stop();replacementCleanup?.();return;}
+      if(nextTrack){
+        const peer=current.current?.peer;
+        // Await the native sender operation. simple-peer's replaceTrack API
+        // does not expose its promise, so reacquisition failure would be hidden.
+        const sender=peer?._pc?.getSenders().find(sender=>sender.track===oldTrack);
+        if(peer&&!sender)throw Error("No media sender");
+        if(sender)await sender.replaceTrack(nextTrack);
+        if(localMedia.current!==media){nextTrack.stop();replacementCleanup?.();return;}
+        media.removeTrack(oldTrack);
+        media.addTrack(nextTrack);
+        if(kind==="video"){
+          blankVideoCleanup.current?.();
+          blankVideoCleanup.current=replacementCleanup??null;
+        }
+        if(turningOn)oldTrack.stop();
+      }
+      if(turningOn){
+        setDeviceState(prev=>({...prev,[kind]:false}));
+        if(kind==="video"){
+          cameraOffRef.current=false;
+          announceCameraState(current.current?.peer);
+        }
+      }
+    }catch{
+      nextTrack?.stop();replacementCleanup?.();
+      if(localMedia.current===media)setDeviceError(turningOn?"Couldn’t access that device. It remains off.":"Device stopped. Video may be unavailable until you turn it back on.");
+    }finally{
+      switching.current.delete(kind);
+      setDeviceBusy(prev=>({...prev,[kind]:false}));
+    }
+  }
 
   const createPeer = (active, initiator) => {
     const peer = new Peer({ initiator, trickle: false, stream, ...(relayConfig ? {config:relayConfig} : {}) });
@@ -176,6 +273,13 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       active.transportConnected = true;
       if (active.remoteVideoPlaying) clearTimeout(active.timeout);
       setPeerConnected(true);
+      announceCameraState(peer);
+    });
+    peer.on("data",data=>{
+      if(current.current!==active||data.length>32)return;
+      const message=typeof data==="string"?data:new TextDecoder().decode(data);
+      if(message==="videomeet:camera-off")setRemoteCameraOff(true);
+      else if(message==="videomeet:camera-on")setRemoteCameraOff(false);
     });
     peer.on("stream", (media) => {
       if (current.current === active) {
@@ -192,7 +296,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   const answerCall = () => {
     const active = current.current;
     const socket = socketRef.current;
-    if (!active?.signal || active.peer || !stream) return;
+    if (!active?.signal || active.peer || !stream || switching.current.size) return;
     if (!socket?.connected) { finish(false, "setup"); return; }
     setAnswering(true);
     try {
@@ -212,7 +316,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
 
   const callUser = (id) => {
     const socket = socketRef.current;
-    if (!id || id === socket?.id || !socket?.connected || current.current || !stream) return;
+    if (!id || id === socket?.id || !socket?.connected || current.current || !stream || switching.current.size) return;
     const active = { callId: window.crypto.randomUUID() };
     current.current = active;
     setConnectionError(null);
@@ -253,9 +357,14 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         connectionError,
         mediaError,
         remoteStream,
+        remoteCameraOff,
         markRemoteVideoPlaying,
         callAccepted,
         stream,
+        deviceState,
+        deviceBusy,
+        deviceError,
+        toggleDevice,
         setName,
         name,
         callEnded,
