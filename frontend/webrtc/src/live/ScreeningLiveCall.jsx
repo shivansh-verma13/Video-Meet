@@ -1,3 +1,5 @@
+import {usePublicMeetingCaptions} from "./usePublicMeetingCaptions.js";
+import {PublicMeetingTranscript} from "./PublicMeetingTranscript.jsx";
 import { useId, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { observeVideoFrame } from "./observeVideoFrame";
@@ -108,7 +110,7 @@ function CallTimeRemaining({ expiresAt, shared = false }) {
   </div>;
 }
 
-function CallControls({ stop, leaseExpiresAt, captionCapability }) {
+function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRuntime }) {
   const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
   const [id, setId] = useState("");
   const [muted, setMuted] = useState(false);
@@ -129,12 +131,16 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
   const targetId = id.trim();
   const remotePlaying = Boolean(remoteStream && playingStream === remoteStream);
   const captions = callAccepted && captionCapability?.available === true ? captionCapability : null;
+  const publicCaptions=usePublicMeetingCaptions(publicCaptionRuntime,{
+    connected:callAccepted&&peerConnected,callId:callClock?.callId,
+    track:stream?.getAudioTracks?.()[0],muted,
+  });
   const segments = captions?.enabled && Array.isArray(captions.segments) ? captions.segments : [];
   const latest = segments.at(-1);
-  const showTranscript = Boolean(captions && transcriptOpen);
+  const showTranscript = Boolean((captions||publicCaptions) && transcriptOpen);
   const stageLayoutMode = !remotePlaying ? "waiting" : selfPinned && remotePinned ? "both-pinned" : selfPinned ? "self-pinned" : remotePinned ? "remote-pinned" : "gallery";
   const consentRequested = Boolean(captions?.consentRequested);
-  const hasCaptions = Boolean(captions);
+  const hasCaptions = Boolean(captions||publicCaptions);
   useLayoutEffect(() => {
     const layout = stageLayout.current;
     const nodes = [dock.current, consentBox.current].filter(Boolean);
@@ -199,14 +205,24 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
           <div><strong>The other participant asked to turn on captions</strong><p>Captions start after both people agree.</p></div>
           <div><button type="button" className="sr-button vm-stage-primary" onClick={captions.onAllow}>Allow captions</button><button type="button" className="sr-button sr-secondary" onClick={captions.onDecline}>Not now</button></div>
         </section>}
+        {publicCaptions?.draftCaption && <div className="vm-stage-caption" aria-live="off"><strong>You · unconfirmed</strong><p>{publicCaptions.draftCaption}</p></div>}
+        {publicCaptions && <p className="sr-live-status" role="status">{publicCaptions.error ||
+          (publicCaptions.phase==="preparing"?"Starting captions…":publicCaptions.scope.optedIn&&!publicCaptions.eligible?"Waiting for the other participant to allow captions.":"")}</p>}
         {latest && <div className="vm-stage-caption"><strong>{latest.speaker}</strong><p>{latest.text}</p></div>}
       </section>
-      {showTranscript && <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />}
+      {showTranscript && (publicCaptions ? <PublicMeetingTranscript key={publicCaptions.scope.roomId} review={publicCaptions} id={drawerId} close={closeTranscript} /> : <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />)}
       <div ref={dock} className="sr-controls sr-toolbar sr-live-toolbar vm-stage-dock" role="group" aria-label="Live call controls">
         <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}><ControlIcon kind="mic" off={muted} />{muted ? "Unmute microphone" : "Mute microphone"}</button>
         <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}><ControlIcon kind="camera" off={cameraOff} />{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
-        {captions && <button type="button" className="sr-button sr-secondary" aria-pressed={Boolean(captions.enabled)} onClick={captions.onToggle}><ControlIcon kind="captions" />{captions.enabled ? "Captions on" : "Captions"}</button>}
-        {captions && <button ref={transcriptButton} type="button" className="sr-button sr-secondary" aria-expanded={showTranscript} aria-controls={showTranscript ? drawerId : undefined} onClick={() => setTranscriptOpen(!showTranscript)}><ControlIcon kind="transcript" />Transcript</button>}
+        {publicCaptions && <>
+          <button type="button" className="sr-button sr-secondary" aria-pressed={publicCaptions.scope.optedIn}
+            disabled={publicCaptions.busy} onClick={()=>void publicCaptions.consent(!publicCaptions.scope.optedIn)}>
+            <ControlIcon kind="captions" />{publicCaptions.scope.optedIn?"Turn off captions":"Captions"}
+          </button>
+          {publicCaptions.phase==="failed" && publicCaptions.eligible && <button type="button" className="sr-button sr-secondary" onClick={publicCaptions.retry}>Retry captions</button>}
+        </>}
+        {!publicCaptions && captions && <button type="button" className="sr-button sr-secondary" aria-pressed={Boolean(captions.enabled)} onClick={captions.onToggle}><ControlIcon kind="captions" />{captions.enabled ? "Captions on" : "Captions"}</button>}
+        {(captions||publicCaptions) && <button ref={transcriptButton} type="button" className="sr-button sr-secondary" aria-expanded={showTranscript} aria-controls={showTranscript ? drawerId : undefined} onClick={() => setTranscriptOpen(!showTranscript)}><ControlIcon kind="transcript" />Transcript</button>}
         {isIncoming && <button type="button" className="sr-button vm-stage-primary" disabled={!ready || answering} onClick={answerCall}>{answering ? "Answering…" : "Answer call"}</button>}
         {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}><ControlIcon kind="leave" />{answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
       </div>
@@ -229,7 +245,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability }) {
   </>;
 }
 
-export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket, captionCapability }) {
+export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocketTicket, captionCapability, publicCaptionRuntime }) {
   const [setup, setSetup] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
@@ -285,9 +301,9 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
   }
   if (!validSignalingOrigin(signalingUrl)) return null;
   return <>
-    <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>Share a call ID to talk one-to-one. This call isn’t recorded.</p></header>
+    <header className="sr-heading"><p className="sr-kicker">{prepareRelay ? "VideoMeet / Limited calling pilot" : "VideoMeet / Private call"}</p><h1 ref={heading} tabIndex={-1}>Live call</h1><p>{publicCaptionRuntime?"Share a call ID to talk one-to-one. Audio and video aren’t recorded.":"Share a call ID to talk one-to-one. This call isn’t recorded."}</p></header>
     {setup ? <LiveCallProvider signalingUrl={signalingUrl} relayConfig={setup.relayConfig} getSocketTicket={getSocketTicket} leaseExpiresAt={setup.expiresAt}>
-      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} captionCapability={captionCapability} />
+      <CallControls stop={() => setSetup(null)} leaseExpiresAt={setup.expiresAt} captionCapability={captionCapability} publicCaptionRuntime={getSocketTicket ? publicCaptionRuntime : undefined} />
     </LiveCallProvider>
       : <><p className="sr-live-status" role="status">{preparing ? "Preparing the call relay. Your camera and microphone are still off." : "Your camera and microphone are off until you start setup."}</p>
         {prepareRelay && !preparing && !error && <p>After setup, you’ll see how much time is available before you call or answer.</p>}
@@ -297,3 +313,4 @@ export default function ScreeningLiveCall({ signalingUrl, prepareRelay, getSocke
     <p className="sr-auth-sample"><Link to={base + "/room"}>Open the fictional sample instead</Link></p>
   </>;
 }
+

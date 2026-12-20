@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<button id="start">Start fictional speech</button>
+<script type="module">
+import {createPublicCaptionCapture} from "../src/live/public-caption-capture.mjs";
+
+window.results = [];
+window.errors = [];
+window.timings = [];
+document.getElementById("start").onclick = async () => {
+  const context = new AudioContext();
+  await context.resume();
+  const output = context.createMediaStreamDestination();
+  const audio = await context.decodeAudioData(await (await fetch("/fictional-caption.wav")).arrayBuffer());
+  const track = output.stream.getAudioTracks()[0];
+  let allowed = true;
+  const capture = createPublicCaptionCapture({
+    isGranted: () => allowed,
+    onStatus: status => errors.push(status),
+    onSegment: line => results.push(line.text),
+  });
+  window.cancelCapture = () => {
+    allowed = false;
+    capture.cancel();
+    return track.readyState;
+  };
+  const start = performance.now();
+  const ok = await capture.start({track, epoch: "fictional", lang: "en-US"});
+  timings.push({ok, ms: Math.round(performance.now() - start)});
+  if (!ok) {
+    track.stop();
+    await context.close();
+    return;
+  }
+  const source = context.createBufferSource();
+  source.buffer = audio;
+  source.loop = true;
+  source.connect(output);
+  source.start();
+  window.mute = () => { track.enabled = false; };
+  window.stop = () => {
+    const unchanged = window.cancelCapture();
+    source.stop();
+    track.stop();
+    void context.close();
+    return unchanged;
+  };
+};
+</script>

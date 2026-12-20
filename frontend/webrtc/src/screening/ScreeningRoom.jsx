@@ -9,6 +9,7 @@ import { createSampleVideoMeetAuth } from "./videoMeetAuth.js";
 import { validSignalingOrigin } from "../live/live-config";
 import sampleMaya from "./sample-maya.webp";
 import { InlineLoading } from "./LoadingStatus.jsx";
+import { PublicMeetingHistory } from "./PublicMeetingHistory.jsx";
 
 const ScreeningLiveCall = lazy(() => import("../live/ScreeningLiveCall"));
 
@@ -53,18 +54,19 @@ function Controls({ mic, camera, setMic, setCamera, active }) {
     {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
   </div>;
 }
-function AccountWorkspace({ username, liveAvailable }) {
+function AccountWorkspace({ username, liveAvailable, historyClient }) {
   return <>
     <Header eyebrow="VideoMeet account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
     <div className="or-workroom">
       <RoomPlaque label="Your workspace" title="Your meeting room." status={liveAvailable ? "Live access available" : "No room open"} />
       <section className="or-workroom-details">
         <h2>Meetings</h2>
-        <p>No meetings yet.</p>
+        {!historyClient&&<p>No meetings yet.</p>}
         {liveAvailable ? <ButtonLink to={base + "/live"}>Join a live call</ButtonLink> : <p>Live calls aren’t enabled in this release.</p>}
         <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink>
       </section>
     </div>
+    {historyClient&&<PublicMeetingHistory client={historyClient}/> }
     <section className="or-followups"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
   </>;
 }
@@ -283,7 +285,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
-        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} /> : <Navigate to={base + "/sign-in"} replace />} />}
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
@@ -295,3 +297,4 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
     <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : isAccountPage ? "VideoMeet account pilot" : isSamplePage ? "VideoMeet sample · fictional meeting and recap" : portfolio ? "VideoMeet portfolio" : "VideoMeet"}</footer>
   </div>;
 }
+
