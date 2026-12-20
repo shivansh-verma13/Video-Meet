@@ -28,6 +28,11 @@ jest.mock("simple-peer/simplepeer.min.js", () => function Peer(options) {
     signal: jest.fn(signal => { if (!options.initiator && !signal.delayForTest) handlers.signal({ answer: signal }); }),
     destroy: jest.fn(),
   };
+  const senders=options.stream.getTracks().map(track=>({
+    track,
+    replaceTrack:jest.fn(async function(next){this.track=next;}),
+  }));
+  peer._pc={getSenders:()=>senders};
   mockPeers.push(peer);
   return peer;
 });
@@ -35,12 +40,15 @@ jest.mock("simple-peer/simplepeer.min.js", () => function Peer(options) {
 const signalingUrl = "http://127.0.0.1:5917";
 const signedIn = { authenticated: true, user: { id: "fixture-account", username: "fixture" } };
 const authClient = { initialSession: signedIn };
-const video = { enabled: true, stop: jest.fn() };
-const audio = { enabled: true, stop: jest.fn() };
+const video = { kind: "video", enabled: true, stop: jest.fn() };
+const audio = { kind: "audio", enabled: true, stop: jest.fn() };
+let tracks=[video,audio];
 const mockStream = {
-  getTracks: () => [video, audio],
-  getVideoTracks: () => [video],
-  getAudioTracks: () => [audio],
+  getTracks: () => [...tracks],
+  getVideoTracks: () => tracks.filter(track=>track.kind==="video"),
+  getAudioTracks: () => tracks.filter(track=>track.kind==="audio"),
+  removeTrack: track=>{tracks=tracks.filter(item=>item!==track);},
+  addTrack: track=>{tracks.push(track);},
 };
 const capture = jest.fn(async () => mockStream);
 beforeEach(() => {
@@ -48,11 +56,56 @@ beforeEach(() => {
   mockPeers.length = 0;
   capture.mockClear();
   capture.mockResolvedValue(mockStream);
+  tracks=[video,audio];
+  video.stop.mockClear();
+  audio.stop.mockClear();
   jest.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
   video.enabled = audio.enabled = true;
   Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: capture }, configurable: true });
 });
 afterEach(() => jest.restoreAllMocks());
+
+test("off releases physical capture and explicit on reacquires the selected device only",async()=>{
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{signalingUrl}}/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+  await screen.findByText("Ready to call.");
+  fireEvent.click(screen.getByRole("button",{name:"Mute microphone"}));
+  expect(audio.stop).toHaveBeenCalledTimes(1);
+  expect(video.stop).not.toHaveBeenCalled();
+  const replacement={kind:"audio",enabled:true,stop:jest.fn()};
+  capture.mockResolvedValueOnce({getTracks:()=>[replacement],getAudioTracks:()=>[replacement]});
+  fireEvent.click(screen.getByRole("button",{name:"Unmute microphone"}));
+  await screen.findByRole("button",{name:"Mute microphone"});
+  expect(capture).toHaveBeenLastCalledWith({audio:true,video:false});
+  expect(mockStream.getAudioTracks()).toEqual([replacement]);
+  fireEvent.click(screen.getByRole("button",{name:"Mute microphone"}));
+  expect(replacement.stop).toHaveBeenCalledTimes(1);
+  expect(video.stop).not.toHaveBeenCalled();
+});
+
+test("reenabling microphone replaces the existing call sender and leaves permission denial off",async()=>{
+  render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{signalingUrl}}/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start camera and microphone"}));
+  await screen.findByText("Ready to call.");
+  await act(async()=>mockSockets[0].handlers.calluser({callId:"device-test",from:"other",signal:{offer:"fixture"}}));
+  fireEvent.click(screen.getByRole("button",{name:"Answer call"}));
+  const sender=mockPeers[0]._pc.getSenders().find(sender=>sender.track===audio);
+  act(()=>mockPeers[0].handlers.data("videomeet:camera-off"));
+  expect(screen.getByRole("img",{name:"Other participant’s camera is off"})).toBeVisible();
+  act(()=>mockPeers[0].handlers.data("videomeet:camera-on"));
+  expect(screen.queryByRole("img",{name:"Other participant’s camera is off"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Mute microphone"}));
+  capture.mockRejectedValueOnce(new DOMException("Denied","NotAllowedError"));
+  fireEvent.click(screen.getByRole("button",{name:"Unmute microphone"}));
+  await screen.findByText("Couldn’t access that device. It remains off.");
+  expect(screen.getByRole("button",{name:"Unmute microphone"})).toHaveAttribute("aria-pressed","true");
+  const replacement={kind:"audio",enabled:true,stop:jest.fn()};
+  capture.mockResolvedValueOnce({getTracks:()=>[replacement],getAudioTracks:()=>[replacement]});
+  fireEvent.click(screen.getByRole("button",{name:"Unmute microphone"}));
+  await screen.findByRole("button",{name:"Mute microphone"});
+  expect(sender.replaceTrack).toHaveBeenCalledWith(replacement);
+  expect(mockStream.getAudioTracks()).toEqual([replacement]);
+});
 test("default and invalid configurations leave the existing sample untouched", () => {
   render(<MemoryRouter initialEntries={["/screening/live"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl: "http://external.invalid" }} /></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "A meeting you can actually use afterward." })).toBeVisible();
@@ -79,8 +132,10 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   expect(screen.getByLabelText("My call ID")).toHaveValue("my-call-id");
   fireEvent.click(screen.getByRole("button", { name: "Mute microphone" }));
   expect(audio.enabled).toBe(false);
+  expect(audio.stop).toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Turn off camera" }));
   expect(video.enabled).toBe(false);
+  expect(video.stop).toHaveBeenCalled();
 
   await act(async () => mockSockets[0].handlers.calluser({ callId: "first", from: "other", signal: { offer: "first" } }));
   fireEvent.click(screen.getByRole("button", { name: "Answer call" }));
@@ -157,8 +212,8 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   expect(screen.getByRole("button", { name: "Call participant" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Stop live setup" }));
   await waitFor(() => expect(mockSockets[0].disconnect).toHaveBeenCalledTimes(1));
-  expect(video.stop).toHaveBeenCalledTimes(1);
-  expect(audio.stop).toHaveBeenCalledTimes(1);
+  expect(video.stop).toHaveBeenCalled();
+  expect(audio.stop).toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Start camera and microphone" })).toBeVisible();
 });
 

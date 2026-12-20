@@ -78,7 +78,7 @@ function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, c
   const pinLabel = `${pinned ? "Unpin" : "Pin"} ${variant === "self" ? "my video" : "other participant’s video"}`;
   return <>
     <figure className={`sr-live-feed sr-live-feed--${variant}`} data-pinned={onTogglePin ? pinned : undefined}><video ref={video} autoPlay playsInline muted={muted} aria-label={label} />
-    {camOff && <span className="sr-live-camera-off" role="img" aria-label="Your camera is off"><span className="vm-camera-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg></span><small>Camera off</small></span>}
+    {camOff && <span className="sr-live-camera-off" role="img" aria-label={variant==="self"?"Your camera is off":"Other participant’s camera is off"}><span className="vm-camera-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg></span><small>Camera off</small></span>}
     {onTogglePin && <button type="button" className="sr-button sr-secondary vm-stage-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={onTogglePin}><ControlIcon kind="pin" /></button>}
     <figcaption className="sr-live-feed-label">{caption}</figcaption>
     {playBlocked && !muted && <button type="button" className="sr-button sr-live-play" onClick={retry}>Play participant audio and video</button>}
@@ -111,10 +111,10 @@ function CallTimeRemaining({ expiresAt, shared = false }) {
 }
 
 function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRuntime }) {
-  const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, markRemoteVideoPlaying, callUser, answerCall, leaveCall } = useContext(LiveCallContext);
+  const { call, callClock, dialing, answering, peerConnected, connectionError, callAccepted, callEnded, me, stream, mediaError, remoteStream, remoteCameraOff, markRemoteVideoPlaying, callUser, answerCall, leaveCall, deviceState, deviceBusy, deviceError, toggleDevice } = useContext(LiveCallContext);
   const [id, setId] = useState("");
-  const [muted, setMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const muted=deviceState.audio;
+  const cameraOff=deviceState.video;
   const [playingStream, setPlayingStream] = useState(null);
   // Layout preferences are local to this view and reset between calls.
   const [selfPinned, setSelfPinned] = useState(false);
@@ -127,7 +127,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
   const consentBox = useRef(null);
   const isIncoming = call.isReceivedCall && !callAccepted;
   const isBusy = Boolean(callAccepted || dialing || isIncoming);
-  const ready = Boolean(stream && me);
+  const ready = Boolean(stream && me && !deviceBusy.audio && !deviceBusy.video);
   const targetId = id.trim();
   const remotePlaying = Boolean(remoteStream && playingStream === remoteStream);
   const captions = callAccepted && captionCapability?.available === true ? captionCapability : null;
@@ -175,18 +175,12 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
     callEnded ? "Call ended. You can call again." : "Ready to call.";
   const loadingCall = !mediaError && !connectionError && !remotePlaying &&
     Boolean(callAccepted || answering || dialing || (!isIncoming && (!stream || !me)));
-  function toggle(kind, disabled, setDisabled) {
-    const tracks = kind === "audio" ? stream?.getAudioTracks() : stream?.getVideoTracks();
-    if (!tracks?.length) return;
-    tracks.forEach(track => { track.enabled = disabled; });
-    setDisabled(!disabled);
-  }
   return <>
     <div ref={stageLayout} className={"sr-live-grid vm-open-stage" + (isBusy ? " vm-open-stage--busy" : "") + (showTranscript ? " vm-open-stage--transcript" : "")}>
       <section className="sr-live-room" aria-label="Video stage">
         <div className="vm-live-stage">
           <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "")} data-layout={stageLayoutMode} data-remote-ready={remotePlaying ? "yes" : "no"}>
-            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? (stageLayoutMode === "self-pinned" ? "Participant" : "Other participant") : "Waiting for participant video"} pinned={remotePinned} onTogglePin={remotePlaying ? () => { setRemotePinned(!remotePinned); setSelfPinned(false); } : undefined} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
+            {callAccepted && <LiveVideo media={remoteStream} variant="remote" camOff={remoteCameraOff} label="Other participant’s video" caption={remotePlaying ? (stageLayoutMode === "self-pinned" ? "Participant" : "Other participant") : "Waiting for participant video"} pinned={remotePinned} onTogglePin={remotePlaying ? () => { setRemotePinned(!remotePinned); setSelfPinned(false); } : undefined} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
             {!remotePlaying && !loadingCall && <div className="sr-live-holding">
               <p className="sr-kicker">VideoMeet</p>
               <p className="sr-live-holding-title">{callAccepted ? "Waiting for the first frame" : isIncoming ? "Someone is calling" : dialing ? "Calling participant" : "Your live stage"}</p>
@@ -203,6 +197,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
         {callClock ? <CallTimeRemaining key={callClock.callId} expiresAt={callClock.expiresAt} shared />
           : Number.isSafeInteger(leaseExpiresAt) && <CallTimeRemaining key="setup" expiresAt={leaseExpiresAt} />}
         {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
+        {deviceError && <p role="status">{deviceError}</p>}
         {publicCaptions?.phase==="preparing" && <p className="sr-live-status" role="status">Starting captions...</p>}
       </section>
       {showTranscript && (publicCaptions ? <PublicMeetingTranscript key={publicCaptions.scope.roomId} review={publicCaptions} id={drawerId} close={closeTranscript} /> : <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />)}
@@ -214,8 +209,8 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
         {publicCaptions && (publicCaptions.error || (publicCaptions.scope.optedIn && !publicCaptions.eligible)) &&
           <p className="vm-stage-feedback" role="status">{publicCaptions.error || "Waiting for the other participant to allow captions."}</p>}
       <div className="sr-controls sr-toolbar sr-live-toolbar vm-stage-dock" role="group" aria-label="Live call controls">
-        <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}><ControlIcon kind="mic" off={muted} />{muted ? "Unmute microphone" : "Mute microphone"}</button>
-        <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}><ControlIcon kind="camera" off={cameraOff} />{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
+        <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream||deviceBusy.audio} onClick={() => void toggleDevice("audio")}><ControlIcon kind="mic" off={muted} />{muted ? "Unmute microphone" : "Mute microphone"}</button>
+        <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream||deviceBusy.video} onClick={() => void toggleDevice("video")}><ControlIcon kind="camera" off={cameraOff} />{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
         {publicCaptions && <>
           <button type="button" className="sr-button sr-secondary" aria-pressed={publicCaptions.scope.optedIn}
             disabled={publicCaptions.busy} onClick={()=>void publicCaptions.consent(!publicCaptions.scope.optedIn)}>
