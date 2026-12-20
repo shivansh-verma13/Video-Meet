@@ -6,7 +6,11 @@ const validate=(row,now)=>{
     typeof row.optedIn!=="boolean" || typeof row.bothOptedIn!=="boolean" ||
     (row.bothOptedIn&&!row.optedIn)) throw Error("Meeting AI state unavailable");
   return {roomId:row.roomId,expiresAt:row.expiresAt,consentVersion:row.consentVersion,
-    optedIn:row.optedIn,bothOptedIn:row.bothOptedIn};
+    optedIn:row.optedIn,bothOptedIn:row.bothOptedIn,
+    ...(Number.isSafeInteger(row.transcriptRevision)&&row.transcriptRevision>=0&&row.transcriptRevision<=80&&
+      Number.isSafeInteger(row.keepVersion)&&row.keepVersion>=0&&typeof row.keepApproved==="boolean"&&
+      typeof row.bothKeepApproved==="boolean"&&{transcriptRevision:row.transcriptRevision,keepVersion:row.keepVersion,
+        keepApproved:row.keepApproved,bothKeepApproved:row.bothKeepApproved})};
 };
 
 // Signed redirects are exact, same-origin requests. Missing private features
@@ -39,6 +43,13 @@ export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
         return row;
       });
     },
+    async keep(state,approved,signal) {
+      const {roomId,transcriptRevision,keepVersion,bothOptedIn}=validate(state,now);
+      if(!bothOptedIn||!transcriptRevision||typeof approved!=="boolean")return null;
+      const result=await request("/meeting-ai/call-keep","POST",signal,{roomId,approved,transcriptRevision,keepVersion});
+      if(result&&(result.roomId!==roomId||result.keepApproved!==approved))throw Error("Meeting changed");
+      return result;
+    },
     read:signal=>request("/meeting-ai/call","GET",signal),
     async consent(state,optedIn,signal) {
       const {roomId,consentVersion}=validate(state,now);
@@ -50,4 +61,5 @@ export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
     },
   };
 }
+
 

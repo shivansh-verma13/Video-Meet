@@ -73,6 +73,27 @@
   force = true
   signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
 
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/call-keep"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/call-keep"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/history"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/history"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/history-revoke"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/history-revoke"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
 # Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"
@@ -85,4 +106,5 @@
   to = "/index.html"
   status = 200
   force = false
+
 

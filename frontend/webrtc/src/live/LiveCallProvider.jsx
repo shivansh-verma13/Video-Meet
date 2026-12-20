@@ -26,14 +26,14 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   const socketRef = useRef(null);
   const current = useRef(null);
 
-  const finish = useCallback((notify = false, error = null) => {
+  const finish = useCallback((notify = false, error = null, disposition = null) => {
     const active = current.current;
     current.current = null;
     if (notify && active) {
       // A connected regular emit is ordered after the outgoing offer, unlike
       // volatile delivery, which can be dropped while transport is busy.
       if (socketRef.current?.connected) {
-        socketRef.current.emit("endcall", { callId: active.callId });
+        socketRef.current.emit("endcall", { callId: active.callId, ...(disposition ? {disposition} : {}) });
       }
     }
     clearTimeout(active?.timeout);
@@ -240,7 +240,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     active.remoteVideoPlaying = true;
     if (active.transportConnected) clearTimeout(active.timeout);
   };
-  const leaveCall = () => finish(true);
+  const leaveCall = () => finish(true,null,getSocketTicket && current.current?.transportConnected ? "hangup" : null);
 
   return (
     <LiveCallContext.Provider
@@ -274,4 +274,5 @@ LiveCallProvider.propTypes = {
   children: PropTypes.node.isRequired,
   signalingUrl: PropTypes.string.isRequired,
 };
+
 
