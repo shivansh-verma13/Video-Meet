@@ -1,22 +1,10 @@
+import {startNotesExport} from "../meeting-note/export-handoff.mjs";
 import React,{useEffect,useRef,useState} from "react";
 
-export function createPublicMeetingHistoryClient(fetcher=fetch){
-  async function call(path,signal,body){
-    const response=await fetcher(path,{signal,cache:"no-store",credentials:"same-origin",redirect:"error",
-      ...(body&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
-    if(!response.ok)throw Error("Meeting history is unavailable");
-    return response.status===204?null:response.json();
-  }
-  return {
-    history:s=>call("/meeting-ai/history",s),
-    ask:(question,s)=>call("/meeting-ai/speech/retained-answer",s,{question}),
-    revoke:(recap,s)=>call("/meeting-ai/history-revoke",s,{roomId:recap.roomId,epoch:recap.epoch}),
-  };
-}
-
 export function PublicMeetingHistory({client}){
-  const pending=useRef(null),[recap,setRecap]=useState(null),[answer,setAnswer]=useState(null),
+  const exportJob=useRef(null),pending=useRef(null),[recaps,setRecaps]=useState([]),[selected,setSelected]=useState(""),[answer,setAnswer]=useState(null),
     [status,setStatus]=useState(""),[question,setQuestion]=useState(""),[confirmRemove,setConfirmRemove]=useState(false);
+  const recap=recaps.find(item=>item.roomId===selected)??recaps[0]??null;
   function run(work,finish,loading){
     pending.current?.abort();
     const job=new AbortController();
@@ -34,23 +22,51 @@ export function PublicMeetingHistory({client}){
       }finally{clearTimeout(timer);}
     })();
   }
-  function refresh(){run(s=>client.history(s),result=>setRecap(result?.recap??null),"Loading saved recap…");}
+  function refresh(){run(s=>client.history(s),result=>{
+    setRecaps(Array.isArray(result?.recaps)?result.recaps:result?.recap?[result.recap]:[]);
+  },"Loading saved recap…");}
   useEffect(()=>{
     refresh();
-    return ()=>{const old=pending.current;pending.current=null;old?.abort();};
+    return ()=>{const old=pending.current;pending.current=null;old?.abort();exportJob.current?.abort();exportJob.current=null;};
   },[client]);
+  function openNotes(){
+    if(!recap?.canExport||!client.notesOrigin||exportJob.current)return;
+    const job=new AbortController();
+    exportJob.current=job;
+    try {
+      const task=startNotesExport({windowRef:window,notesOrigin:client.notesOrigin,proposalId:recap.roomId,
+        createRequest:({signal})=>client.exportRecap(recap,signal),signal:job.signal});
+      setStatus("Opening Notes for separate sign-in and save confirmation…");
+      void task.then(({outcome})=>{
+        if(exportJob.current!==job)return;
+        const messages={saved:"Saved to Notes.",declined:"Notes export canceled.",expired:"Notes export expired.",
+          "popup-blocked":"Allow the Notes popup and try again.",failed:"Notes export unavailable. Try again."};
+        setStatus(messages[outcome]||"Notes export unavailable.");
+      }).catch(()=>{if(exportJob.current===job)setStatus("Notes export unavailable. Try again.");})
+        .finally(()=>{if(exportJob.current===job)exportJob.current=null;});
+    }catch{exportJob.current=null;setStatus("Notes export unavailable. Try again.");}
+  }
   return <section className="or-followups" aria-label="Meeting history">
     <h2>Meeting history</h2>
     {recap ? <>
-      <h3>Latest saved recap</h3>
+      {recaps.length>1&&<label>Saved meeting
+        <select value={recap.roomId} onChange={e=>{
+          pending.current?.abort();pending.current=null;exportJob.current?.abort();
+          setSelected(e.target.value);setAnswer(null);setConfirmRemove(false);setStatus("");
+        }}>{recaps.map((item,index)=><option key={item.roomId} value={item.roomId}>Meeting {index+1}</option>)}</select>
+      </label>}
+      <h3>{recap===recaps[0]?"Latest saved recap":"Saved recap"}</h3>
       <ul>{recap.lines.map(x=><li key={x.segmentId}>{x.text}</li>)}</ul>
       <p>These are confirmed transcript lines. They expire after one day.</p>
+      {recap.canExport&&client.notesOrigin&&<p><button type="button" className="sr-button sr-secondary" onClick={openNotes}>
+        Open in Notes</button> You’ll sign in separately and confirm the save.</p>}
       {confirmRemove ? <div role="group" aria-label="Remove saved recap">
         <p>Remove this recap and its cited lines for both participants?</p>
         <button type="button" className="sr-button sr-secondary" onClick={()=>setConfirmRemove(false)}>Cancel</button>{" "}
         <button type="button" className="sr-button" onClick={()=>{
+          exportJob.current?.abort();
           setAnswer(null);
-          run(s=>client.revoke(recap,s),()=>{setRecap(null);setConfirmRemove(false);},"Removing saved recap…");
+          run(s=>client.revoke(recap,s),()=>{setRecaps(items=>items.filter(item=>item.roomId!==recap.roomId));setSelected("");setConfirmRemove(false);},"Removing saved recap…");
         }}>Remove for both</button>
       </div> : <button type="button" className="sr-button sr-secondary" onClick={()=>setConfirmRemove(true)}>Remove saved recap</button>}
     </> : <p>No saved recaps yet.</p>}

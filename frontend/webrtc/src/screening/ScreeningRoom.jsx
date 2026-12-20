@@ -82,7 +82,6 @@ function Workspace() {
         <ButtonLink to={base + "/room"}>Open meeting room</ButtonLink>
       </section>
     </div>
-    {historyClient&&<PublicMeetingHistory client={historyClient}/> }
     <section className="or-followups"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share the entrance sign proof</strong><small>{source.meeting}</small></div><small>Due today</small></li><li><div><strong>Confirm the print deadline</strong><small>{sampleMeeting.title}</small></div><small>Awaiting reply</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
   </>;
 }

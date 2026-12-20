@@ -22,3 +22,23 @@ Expected: a peer can quote a reviewed correction but not the raw draft. When
 both approve the same revision, the recap reopens after reload. An unrelated
 account sees no recap. Either participant can remove it, and subsequent
 questions cannot retrieve the removed evidence.
+
+The production build obtains and checks the official model archive automatically.
+To exercise the browser runtime locally, prepare the model with
+`node scripts/prepare-caption-model.mjs` then run
+`node review/caption-runtime-browser.mjs`. Pass `PLAYWRIGHT_ENTRY`, `CHROME_BIN`,
+`CAPTION_WAV` (fictional WAV fixture), and `CAPTION_EXPECTED` (a lower-case
+phrase in that clip). Optionally pass `CAPTION_CPU_THROTTLE=4` to slow the
+Chromium page's CPU. The review harness uses a synthetic Web Audio track and
+never requests the microphone.
+
+
+## Real caption runtime
+
+Run `npm run build:vite` to prepare the pinned model, then build the fixture
+with `node_modules/.bin/vite build --config vite.fixture.config.mjs`.
+Set `CAPTION_WAV` to an absolute path to a fictional WAV when running
+`public-call-browser.mjs`. Chrome supplies that audio to both test profiles
+and the call screen uses the production caption adapter. Leave it unset for
+the deterministic simulated-caption run. The loopback-only network guard and
+disposable MongoDB and TURN requirements still apply.

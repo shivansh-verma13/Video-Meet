@@ -39,14 +39,14 @@ export function usePublicMeetingCaptions(runtime,{connected,callId,track,muted})
         rec.scope=state;
         if(changed||!state?.bothOptedIn) {
           stopCapture(rec);
-          patch(rec,{drafts:[],shared:[],answer:null,phase:"off",busy:false});
+          patch(rec,{drafts:[],shared:[],partial:"",answer:null,phase:"off",busy:false});
         }
         patch(rec,{scope:state});
       }catch{
         if(current.current===rec&&version===rec.revision&&!rec.choosing){
           stopCapture(rec);
           rec.scope=null;
-          patch(rec,{...blank,error:"Caption consent couldn’t be checked."});
+          patch(rec,{...blank,owner:rec,partial:"",error:"Caption consent couldn’t be checked."});
         }
       }finally{
         clearTimeout(timer);

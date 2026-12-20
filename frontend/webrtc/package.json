@@ -23,6 +23,7 @@
     "simple-peer": "^9.11.1",
     "socket.io-client": "4.8.4",
     "tailwindcss": "^3.4.1",
+    "vosk-browser": "0.0.8",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
@@ -30,7 +31,7 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "build:vite": "vite build",
+    "build:vite": "node scripts/prepare-caption-model.mjs && vite build",
     "preview:vite": "vite preview"
   },
   "eslintConfig": {

@@ -77,10 +77,10 @@ const front=createServer(async(req,res)=>{
     }},out=>{res.writeHead(out.statusCode,out.headers);out.pipe(res);});
     proxy.on("error",()=>res.writeHead(502).end());req.pipe(proxy);return;
   }
-  if(path!=="/review/call-fixture.html"&&!/^\/assets\/[\w.-]+$/.test(path))return res.writeHead(404).end();
+  if(path!=="/review/call-fixture.html"&&!/^\/assets\/[\w.-]+$/.test(path)&&!/^\/caption-model\/vosk-model-small-en-us-0\.15\/(?:manifest\.json|part-[0-4]\.bin)$/.test(path))return res.writeHead(404).end();
   try{
     const file=await readFile(join(dir,path));
-    res.writeHead(200,{"Content-Type":path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":"text/html"});
+    res.writeHead(200,{"Content-Type":path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".json")?"application/json":path.endsWith(".bin")?"application/octet-stream":"text/html"});
     res.end(file);
   }catch{res.writeHead(404).end();}
 });
@@ -98,7 +98,7 @@ front.on("upgrade",(req,sock,head)=>{
 front.listen(0,"127.0.0.1");await once(front,"listening");
 const origin="http://127.0.0.1:"+front.address().port;
 const chrome=await chromium.launch({executablePath:required("CHROME_BIN"),
-  args:["--allow-loopback-in-peer-connection","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream","--disable-features=WebRtcHideLocalIpsWithMdns"]});
+  args:[...(process.env.CAPTION_WAV?["--use-file-for-fake-audio-capture="+process.env.CAPTION_WAV]:[]),"--allow-loopback-in-peer-connection","--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream","--disable-features=WebRtcHideLocalIpsWithMdns"]});
 try{
   const errors=[];
   const pages=await Promise.all([0,1,2].map(async i=>{
@@ -108,7 +108,7 @@ try{
     const p=await ctx.newPage();p.setDefaultTimeout(12000);
     p.on("pageerror",e=>errors.push(e.message));
     if(i===2)return p;
-    await p.goto(origin+"/review/call-fixture.html"+(!i?"?host":""));
+    await p.goto(origin+"/review/call-fixture.html"+(process.env.CAPTION_WAV?(i?"?real":"?host&real"):(!i?"?host":"")));
     await p.getByRole("button",{name:"Start camera and microphone"}).click();
     await p.getByLabel("My call ID").waitFor();
     await p.getByText("Ready to call.",{exact:true}).waitFor();
@@ -132,10 +132,10 @@ try{
   await b.getByText("The shared transcript doesn’t answer that yet.").waitFor();
   await a.getByLabel("Check what you said").fill("Do not send the signed copy before Friday.");
   await a.getByRole("button",{name:"Confirm and share line"}).click();
-  await a.getByRole("list",{name:"Lines you shared"}).getByText("Do not send the signed copy before Friday.").waitFor();
+  await a.getByRole("list",{name:"Shared confirmed lines"}).getByText("Do not send the signed copy before Friday.").waitFor();
   await b.getByRole("button",{name:"Ask transcript"}).click();
   await b.getByText("Confirmed transcript · 1").waitFor();
-  await b.getByText("Do not send the signed copy before Friday.").waitFor();
+  await b.locator("blockquote").getByText("Do not send the signed copy before Friday.",{exact:false}).waitFor();
   assert.equal(await b.getByText(/before Tuesday/).count(),0);
   await a.getByRole("button",{name:"Turn off captions"}).click();
   await b.getByText("Turn on captions to review and share your own lines.",{exact:false}).waitFor();

@@ -7,6 +7,9 @@ const validate=(row,now)=>{
     (row.bothOptedIn&&!row.optedIn)) throw Error("Meeting AI state unavailable");
   return {roomId:row.roomId,expiresAt:row.expiresAt,consentVersion:row.consentVersion,
     optedIn:row.optedIn,bothOptedIn:row.bothOptedIn,
+    ...(Array.isArray(row.sharedLines)&&row.sharedLines.length<=80&&row.sharedLines.every(line=>
+      uuid.test(line?.segmentId)&&typeof line.text==="string"&&line.text.trim()&&line.text.length<=1000)&&
+      {sharedLines:row.bothOptedIn&&row.sharedLines.length===row.transcriptRevision?row.sharedLines:[]}),
     ...(Number.isSafeInteger(row.transcriptRevision)&&row.transcriptRevision>=0&&row.transcriptRevision<=80&&
       Number.isSafeInteger(row.keepVersion)&&row.keepVersion>=0&&typeof row.keepApproved==="boolean"&&
       typeof row.bothKeepApproved==="boolean"&&{transcriptRevision:row.transcriptRevision,keepVersion:row.keepVersion,
@@ -27,7 +30,7 @@ export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
     async confirmLine(state, clientLineId, text, signal) {
       const {roomId}=validate(state,now);
       if(!state.bothOptedIn||typeof clientLineId!=="string"||typeof text!=="string")return null;
-      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"confirm",clientLineId,text},row=>{
+      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"confirm",clientLineId,text,consentVersion:state.consentVersion},row=>{
         if (!uuid.test(row?.segmentId)||!Number.isSafeInteger(row.revision)||row.revision<1)
           throw Error("Meeting AI state unavailable");
         return {segmentId:row.segmentId,revision:row.revision};
@@ -36,7 +39,7 @@ export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
     async ask(state, question, signal) {
       const {roomId}=validate(state,now);
       if(!state.bothOptedIn||typeof question!=="string")return null;
-      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"ask",question},row=>{
+      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"ask",question,consentVersion:state.consentVersion},row=>{
         if(!["no_answer","cited_excerpts"].includes(row?.status)||!Array.isArray(row.body)||
           !Array.isArray(row.evidence)||!row.evidence.every(x=>x?.ref?.meetingId===roomId))
           throw Error("Meeting AI state unavailable");

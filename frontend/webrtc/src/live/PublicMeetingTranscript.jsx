@@ -17,13 +17,13 @@ export function PublicMeetingTranscript({review,id,close}){
       <>
         <p>Only lines you check and share can be used to answer questions.</p>
         {review.drafts.length>0&&<ul>{review.drafts.map(line=><ReviewLine key={line.id} line={line} onConfirm={review.confirm}/>)}</ul>}
-        {review.shared.length>0&&<ul aria-label="Lines you shared">{review.shared.map(line=><li key={line.id}>{line.text}</li>)}</ul>}
+        {review.scope.sharedLines?.length>0&&<ul aria-label="Shared confirmed lines">{review.scope.sharedLines.map(line=><li key={line.segmentId}>{line.text}</li>)}</ul>}
         {review.scope.transcriptRevision>0 && <section aria-label="After the call">
           <p>{review.scope.bothKeepApproved
             ? "Both people approved. The confirmed lines will be kept for one day when you hang up."
             : review.scope.keepApproved ? "Waiting for the other participant to approve these lines."
             : "Keep these confirmed lines for one day? Both participants must approve."}</p>
-          <button type="button" className="sr-button sr-secondary" disabled={review.keeping}
+          <button type="button" className="sr-button sr-secondary" disabled={review.keeping||review.scope.sharedLines?.length!==review.scope.transcriptRevision}
             onClick={()=>void review.keep(!review.scope.keepApproved)}>
             {review.scope.keepApproved?"Don’t keep these lines":"Keep confirmed lines"}
           </button>

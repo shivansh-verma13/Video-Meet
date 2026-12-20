@@ -1,3 +1,6 @@
+import {createPublicMeetingAIClient} from "./live/public-meeting-ai-client.mjs";
+import {createPublicMeetingHistoryClient} from "./screening/public-meeting-history-client.mjs";
+import {createPublicCaptionCapture} from "./live/public-caption-capture.mjs";
 import {createPublicCallClient} from "./live/public-call-client.js";
 import { validSignalingOrigin } from "./live/live-config.js";
 import { createVideoMeetAuth } from "./screening/videoMeetAuth.js";
@@ -25,7 +28,12 @@ export async function loadVideoMeetConfig({ offline = false, origin, fetchImpl, 
     if (signal?.aborted || config?.mode !== "product" ||
         (requireNetlifyAuth && !netlifyPilot && (config.callMode !== "off" || config.relayMode != null))) return unavailable();
     const liveCallConfig = netlifyPilot && allowPublicCalling
-      ? {signalingUrl:config.signalingOrigin,...createPublicCallClient(fetchImpl)}
+      ? {signalingUrl:config.signalingOrigin,...createPublicCallClient(fetchImpl),
+          ...(config.publicMeetingAI === true ? {
+            publicCaptionRuntime:{createCapture:createPublicCaptionCapture,client:createPublicMeetingAIClient(fetchImpl)},
+            publicHistoryClient:createPublicMeetingHistoryClient(fetchImpl,
+              config.notesOrigin === "https://nottepaddapp.netlify.app" ? config.notesOrigin : null),
+          } : {})}
       : {signalingUrl:config.callMode==="off" || config.callMode==="public-pilot" ? null : origin};
     return {
       productMode: true,

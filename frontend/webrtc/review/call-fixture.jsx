@@ -2,14 +2,16 @@ import React from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter} from "react-router-dom";
 import ScreeningLiveCall from "../src/live/ScreeningLiveCall.jsx";
+import {createPublicCaptionCapture} from "../src/live/public-caption-capture.mjs";
 import {createPublicMeetingAIClient} from "../src/live/public-meeting-ai-client.mjs";
-import {PublicMeetingHistory,createPublicMeetingHistoryClient} from "../src/screening/PublicMeetingHistory.jsx";
+import {PublicMeetingHistory} from "../src/screening/PublicMeetingHistory.jsx";
+import {createPublicMeetingHistoryClient} from "../src/screening/public-meeting-history-client.mjs";
 import "../src/index.css";
 import "../src/screening/screening.css";
 
 const runtime={
   client:createPublicMeetingAIClient(),
-  createCapture({onSegment,isGranted}){
+  createCapture:new URLSearchParams(location.search).has("real")?createPublicCaptionCapture:function({onSegment,isGranted}){
     let timer;
     return {
       async start({track}){
