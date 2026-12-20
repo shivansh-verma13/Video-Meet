@@ -78,7 +78,7 @@ function LiveVideo({ media, muted = false, label, caption, onPlaying, variant, c
   const pinLabel = `${pinned ? "Unpin" : "Pin"} ${variant === "self" ? "my video" : "other participant’s video"}`;
   return <>
     <figure className={`sr-live-feed sr-live-feed--${variant}`} data-pinned={onTogglePin ? pinned : undefined}><video ref={video} autoPlay playsInline muted={muted} aria-label={label} />
-    {camOff && <span className="sr-live-camera-off" aria-hidden="true">Camera off</span>}
+    {camOff && <span className="sr-live-camera-off" role="img" aria-label="Your camera is off"><span className="vm-camera-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg></span><small>Camera off</small></span>}
     {onTogglePin && <button type="button" className="sr-button sr-secondary vm-stage-pin" aria-label={pinLabel} title={pinLabel} aria-pressed={pinned} onClick={onTogglePin}><ControlIcon kind="pin" /></button>}
     <figcaption className="sr-live-feed-label">{caption}</figcaption>
     {playBlocked && !muted && <button type="button" className="sr-button sr-live-play" onClick={retry}>Play participant audio and video</button>}
@@ -186,13 +186,15 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
       <section className="sr-live-room" aria-label="Video stage">
         <div className="vm-live-stage">
           <div className={"sr-live-canvas" + (loadingCall ? " vm-live-canvas--connecting" : "")} data-layout={stageLayoutMode} data-remote-ready={remotePlaying ? "yes" : "no"}>
-            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? (stageLayoutMode === "self-pinned" ? "Participant" : "Other participant") : "Waiting for participant video"} pinned={remotePinned} onTogglePin={remotePlaying ? () => setRemotePinned(value => !value) : undefined} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
+            {callAccepted && <LiveVideo media={remoteStream} variant="remote" label="Other participant’s video" caption={remotePlaying ? (stageLayoutMode === "self-pinned" ? "Participant" : "Other participant") : "Waiting for participant video"} pinned={remotePinned} onTogglePin={remotePlaying ? () => { setRemotePinned(!remotePinned); setSelfPinned(false); } : undefined} onPlaying={() => { if (remoteStream) { setPlayingStream(remoteStream); markRemoteVideoPlaying(remoteStream); } }} />}
             {!remotePlaying && !loadingCall && <div className="sr-live-holding">
               <p className="sr-kicker">VideoMeet</p>
               <p className="sr-live-holding-title">{callAccepted ? "Waiting for the first frame" : isIncoming ? "Someone is calling" : dialing ? "Calling participant" : "Your live stage"}</p>
               <p>{callAccepted ? "Their video will appear here." : isIncoming ? "Answer below when you’re ready." : dialing ? "You’ll see them here when they answer." : "Place a call when you’re ready."}</p>
             </div>}
-            <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} pinned={selfPinned} onTogglePin={remotePlaying ? () => setSelfPinned(value => !value) : undefined} />
+            <LiveVideo media={stream} muted variant="self" camOff={cameraOff} label="Your camera" caption={cameraOff ? "You · Camera off" : "You"} pinned={selfPinned} onTogglePin={remotePlaying ? () => { setSelfPinned(!selfPinned); setRemotePinned(false); } : undefined} />
+            {publicCaptions?.draftCaption ? <div className="vm-stage-caption" aria-live="off"><strong>You - unconfirmed</strong><p>{publicCaptions.draftCaption}</p></div>
+              : latest && <div className="vm-stage-caption"><strong>{latest.speaker}</strong><p>{latest.text}</p></div>}
           </div>
           <p role="status" className={loadingCall ? "sr-live-status vm-live-connecting" : "sr-live-status"}>
             {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
@@ -201,17 +203,17 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
         {callClock ? <CallTimeRemaining key={callClock.callId} expiresAt={callClock.expiresAt} shared />
           : Number.isSafeInteger(leaseExpiresAt) && <CallTimeRemaining key="setup" expiresAt={leaseExpiresAt} />}
         {mediaError && <p>Check browser permissions, stop your setup, and start again when ready.</p>}
+        {publicCaptions?.phase==="preparing" && <p className="sr-live-status" role="status">Starting captions...</p>}
+      </section>
+      {showTranscript && (publicCaptions ? <PublicMeetingTranscript key={publicCaptions.scope.roomId} review={publicCaptions} id={drawerId} close={closeTranscript} /> : <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />)}
+      <div ref={dock} className="vm-stage-bar">
         {consentRequested && <section ref={consentBox} className="vm-stage-consent" aria-label="Caption consent">
           <div><strong>The other participant asked to turn on captions</strong><p>Captions start after both people agree.</p></div>
           <div><button type="button" className="sr-button vm-stage-primary" onClick={captions.onAllow}>Allow captions</button><button type="button" className="sr-button sr-secondary" onClick={captions.onDecline}>Not now</button></div>
         </section>}
-        {publicCaptions?.draftCaption && <div className="vm-stage-caption" aria-live="off"><strong>You · unconfirmed</strong><p>{publicCaptions.draftCaption}</p></div>}
-        {publicCaptions && <p className="sr-live-status" role="status">{publicCaptions.error ||
-          (publicCaptions.phase==="preparing"?"Starting captions…":publicCaptions.scope.optedIn&&!publicCaptions.eligible?"Waiting for the other participant to allow captions.":"")}</p>}
-        {latest && <div className="vm-stage-caption"><strong>{latest.speaker}</strong><p>{latest.text}</p></div>}
-      </section>
-      {showTranscript && (publicCaptions ? <PublicMeetingTranscript key={publicCaptions.scope.roomId} review={publicCaptions} id={drawerId} close={closeTranscript} /> : <TranscriptDrawer id={drawerId} segments={segments} close={closeTranscript} />)}
-      <div ref={dock} className="sr-controls sr-toolbar sr-live-toolbar vm-stage-dock" role="group" aria-label="Live call controls">
+        {publicCaptions && (publicCaptions.error || (publicCaptions.scope.optedIn && !publicCaptions.eligible)) &&
+          <p className="vm-stage-feedback" role="status">{publicCaptions.error || "Waiting for the other participant to allow captions."}</p>}
+      <div className="sr-controls sr-toolbar sr-live-toolbar vm-stage-dock" role="group" aria-label="Live call controls">
         <button type="button" className="sr-button sr-secondary" aria-pressed={muted} disabled={!stream} onClick={() => toggle("audio", muted, setMuted)}><ControlIcon kind="mic" off={muted} />{muted ? "Unmute microphone" : "Mute microphone"}</button>
         <button type="button" className="sr-button sr-secondary" aria-pressed={cameraOff} disabled={!stream} onClick={() => toggle("video", cameraOff, setCameraOff)}><ControlIcon kind="camera" off={cameraOff} />{cameraOff ? "Turn on camera" : "Turn off camera"}</button>
         {publicCaptions && <>
@@ -225,6 +227,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
         {(captions||publicCaptions) && <button ref={transcriptButton} type="button" className="sr-button sr-secondary" aria-expanded={showTranscript} aria-controls={showTranscript ? drawerId : undefined} onClick={() => setTranscriptOpen(!showTranscript)}><ControlIcon kind="transcript" />Transcript</button>}
         {isIncoming && <button type="button" className="sr-button vm-stage-primary" disabled={!ready || answering} onClick={answerCall}>{answering ? "Answering…" : "Answer call"}</button>}
         {isBusy && <button type="button" className="sr-button sr-leave" onClick={leaveCall}><ControlIcon kind="leave" />{answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up"}</button>}
+      </div>
       </div>
       <section hidden={isBusy} className="sr-card sr-live-connect" aria-label="Connect with another participant">
         <h2>Connect with another participant</h2>

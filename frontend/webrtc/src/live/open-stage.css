@@ -4,10 +4,18 @@
   --vm-stage-dock-reserve: 6rem;
 }
 .sr-shell--live:has(.vm-open-stage) {
-  background: var(--vm-stage-ink);
+  --canvas: #fcfbf8;
+  --surface: #fff;
+  --text: #141822;
+  --muted: #50586a;
+  --line: #d8dbe3;
+  --amber: #2539c7;
+  background: #fcfbf8;
+  color: var(--text);
   padding-bottom: var(--vm-stage-dock-reserve);
 }
 .sr-shell--live:has(.vm-open-stage) .sr-heading p { margin-block: .35rem 0; }
+.sr-shell--live:has(.vm-open-stage) .sr-main { max-width: 110rem; }
 /* The tiny icon repeats the Open Room doorway mark without the landing artwork. */
 .sr-shell--live:has(.vm-open-stage) .sr-top .sr-brand i {
   border: none;
@@ -41,7 +49,17 @@
 .vm-open-stage .sr-live-feed video { object-fit: contain; }
 .vm-open-stage .sr-live-canvas[data-remote-ready="yes"] .sr-live-feed--remote video { object-fit: contain; }
 .vm-open-stage .sr-live-feed-label { background: #1b2129; color: #f4f1e9; border-radius: .3rem; }
-.vm-open-stage .sr-live-camera-off { background: #242f41; }
+.vm-open-stage .sr-live-camera-off {
+  background: #242f41; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: .4rem; color: #fff;
+}
+.vm-camera-avatar {
+  display: grid; place-items: center; width: clamp(2rem, 5vw, 4rem);
+  aspect-ratio: 1; border-radius: 50%; background: #dbe3ff; color: #2539c7;
+  font-size: clamp(1rem, 2.5vw, 2rem); font-weight: 650;
+}
+.vm-camera-avatar svg { width: 58%; height: 58%; }
+.vm-open-stage .sr-live-camera-off small { color: #fff; }
 .vm-open-stage [data-layout="self-pinned"] .sr-live-feed--self {
   inset: 0; z-index: 0; width: 100%; height: 100%; border: 0; border-radius: 0;
 }
@@ -77,18 +95,22 @@
 .vm-open-stage .vm-live-canvas--connecting::after, .vm-open-stage .vm-live-canvas--connecting::before { display: none; }
 .vm-open-stage .sr-live-holding { padding-right: 29%; }
 .vm-open-stage .sr-live-connect { border-radius: .75rem; }
-.vm-open-stage .vm-stage-dock {
+.vm-open-stage .vm-stage-bar {
   position: fixed; z-index: 10; inset: auto 0 0; margin: 0;
-  background: var(--vm-stage-ink); border: 0; border-top: 1px solid var(--vm-stage-divider);
+  background: #fcfbf8; border-top: 1px solid #d8dbe3;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.vm-open-stage .vm-stage-dock {
+  margin: 0; border: 0;
   display: flex; justify-content: center; gap: .5rem;
-  padding: .6rem max(.5rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+  padding: .6rem max(.5rem, env(safe-area-inset-right)) .6rem max(.5rem, env(safe-area-inset-left));
 }
 .vm-stage-dock .sr-button {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
-  border-radius: .55rem; background: #232832; color: #f4f1e9; border: 1px solid #435065; min-height: 44px;
+  border-radius: .45rem; background: #fff; color: #141822; border: 1px solid #d8dbe3; min-height: 44px;
 }
 .vm-stage-dock .sr-button[aria-pressed="true"], .vm-stage-dock .sr-button[aria-expanded="true"], .vm-stage-primary {
-  background: #283758; color: #e3eaff; border: 1px solid #6078b2;
+  background: #eff1fa; color: #2539c7; border: 1px solid #8491d8;
 }
 .vm-stage-dock .sr-leave { margin-left: 0; background: #f4b4a4; color: #271611; border-color: #f4b4a4; }
 .vm-stage-dock svg { flex: 0 0 auto; }
@@ -103,14 +125,24 @@
 .vm-stage-transcript ol { padding: 0; list-style: none; }
 .vm-stage-transcript li + li { margin-top: .8rem; }
 .vm-stage-transcript li span { margin-inline-start: .5rem; color: #bacaff; }
-.vm-stage-caption strong { color: #bacaff; }
-.vm-stage-consent {
-  position: fixed; z-index: 9;
-  inset: auto max(1rem, calc((100vw - 90rem) / 2)) calc(var(--vm-dock-height, 4rem) + .4rem);
-  max-height: max(5rem, calc(100dvh - var(--vm-dock-height, 4rem) - 1rem));
-  overflow: auto;
-  margin: 0; background: #1a2331; border-color: #495c7e;
+.vm-open-stage .vm-stage-caption {
+  position: absolute; z-index: 5; bottom: .75rem; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: min(80%, 42rem); padding: .45rem .8rem;
+  background: rgba(12, 15, 20, .92); color: #fff; border: 0; border-radius: .25rem;
+  text-align: center; line-height: 1.4; pointer-events: none;
 }
+.vm-stage-caption strong { color: #d4ddff; font-size: .8rem; }
+.vm-stage-caption p { font-size: clamp(1rem, 1.7vw, 1.3rem); overflow-wrap: anywhere; }
+.sr-shell .vm-stage-caption p { color: #fff; margin: 0; }
+.vm-stage-transcript { background: #fff; color: #141822; border-color: #d8dbe3; }
+.vm-transcript-question { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: end; gap: .4rem; margin-top: 1rem; }
+.vm-transcript-question input { display: block; width: 100%; min-height: 44px; border: 1px solid #b9bfce; border-radius: .4rem; padding: .5rem; background: #fff; color: #141822; }
+.vm-transcript-question button { display: grid; place-items: center; padding: 0; }
+.vm-stage-consent {
+  position: static; margin: .5rem auto 0; max-width: 52rem;
+  background: #eff1fa; color: #141822; border-color: #d8dbe3;
+}
+.vm-stage-feedback { margin: .5rem auto 0; padding: 0 1rem; text-align: center; color: #303a60; font-size: .9rem; }
 .vm-stage-consent .sr-button { min-height: 44px; }
 .vm-stage-consent > div:last-child { justify-content: flex-start; flex-wrap: wrap; }
 @media (max-width: 720px) {
@@ -122,10 +154,12 @@
   .vm-open-stage .sr-live-canvas { aspect-ratio: 4 / 3; max-height: max(12rem, calc(100svh - 17rem)); }
   .vm-open-stage--transcript .sr-live-canvas { max-height: 32svh; }
   .vm-stage-consent {
-    left: max(.55rem, env(safe-area-inset-left)); right: max(.55rem, env(safe-area-inset-right));
+    margin-inline: .55rem;
     align-items: flex-start; flex-direction: column;
     max-height: min(13rem, 41dvh);
+    overflow: auto;
   }
+  .vm-open-stage .vm-stage-caption { max-width: 90%; bottom: .4rem; padding: .3rem .5rem; }
   .vm-stage-transcript {
     position: fixed; z-index: 8; inset: auto max(.55rem, env(safe-area-inset-right))
       calc(var(--vm-dock-height, 7rem) + var(--vm-consent-height, 0px) + .8rem) max(.55rem, env(safe-area-inset-left));

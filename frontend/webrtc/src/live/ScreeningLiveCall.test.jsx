@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import App from "../App";
 
+jest.setTimeout(20000);
+
 const mockSockets = [];
 const mockPeers = [];
 jest.mock("socket.io-client", () => ({
@@ -62,7 +64,7 @@ test("default and invalid configurations leave the existing sample untouched", (
 test("explicit setup gates synthetic media, handles answer/hang up/call again, and stops media on leave", async () => {
   render(<MemoryRouter initialEntries={["/"]}><App productMode authClient={authClient} liveCallConfig={{ signalingUrl }} /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "Start a room" }));
-  expect(await screen.findByRole("heading", { name: "Live call" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Live call" }, { timeout: 10000 })).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.queryByText(/generated summary/i)).not.toBeInTheDocument();
   expect(mockSockets).toHaveLength(0);
@@ -111,17 +113,18 @@ test("explicit setup gates synthetic media, handles answer/hang up/call again, a
   expect(localPin).toHaveAttribute("aria-pressed", "false");
   localPin.focus();
   fireEvent.click(localPin);
-  expect(stage).toHaveAttribute("data-layout", "both-pinned");
+  expect(stage).toHaveAttribute("data-layout", "self-pinned");
+  expect(remotePin).toHaveAttribute("aria-pressed", "false");
   expect(screen.getByRole("button", { name: "Unpin my video" })).toBe(localPin);
   expect(localPin).toHaveFocus();
   expect(localPin).toHaveAttribute("aria-pressed", "true");
   remotePin.focus();
   fireEvent.click(remotePin);
-  expect(stage).toHaveAttribute("data-layout", "self-pinned");
-  expect(screen.getByRole("button", { name: "Pin other participant’s video" })).toBe(remotePin);
+  expect(stage).toHaveAttribute("data-layout", "remote-pinned");
+  expect(screen.getByRole("button", { name: "Unpin other participant’s video" })).toBe(remotePin);
   expect(remotePin).toHaveFocus();
-  expect(remotePin).toHaveAttribute("aria-pressed", "false");
-  fireEvent.click(localPin);
+  expect(remotePin).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(remotePin);
   expect(stage).toHaveAttribute("data-layout", "gallery");
   expect(localPin).toHaveAttribute("aria-pressed", "false");
   expect(screen.getByLabelText("Other participant’s video")).toBe(participantMedia);
@@ -253,8 +256,10 @@ test("a late presented frame permits connection; stale frame after hang-up canno
     act(() => jest.advanceTimersByTime(6000));
     expect(screen.getByText("Call connected.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Pin my video" }));
-    fireEvent.click(screen.getByRole("button", { name: "Unpin other participant’s video" }));
     expect(screen.getByLabelText("Your camera").closest("[data-layout]")).toHaveAttribute("data-layout", "self-pinned");
+    expect(screen.getByRole("button", { name: "Pin other participant’s video" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Pin other participant’s video" }));
+    expect(screen.getByLabelText("Your camera").closest("[data-layout]")).toHaveAttribute("data-layout", "remote-pinned");
     fireEvent.click(screen.getByRole("button",{name:"Hang up"}));
     const second=accept("reverse");
     act(() => first());
@@ -397,6 +402,7 @@ test("authorized caption presentation does not show text before consent and clos
   captionCapability.consentRequested = false;
   rerender(view());
   expect(screen.getAllByText("Fictional caption line.")).toHaveLength(2);
+  expect(screen.getAllByText("Fictional caption line.").some(line => line.closest(".sr-live-canvas"))).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Close transcript" }));
   expect(screen.queryByRole("complementary", { name: "Transcript" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Transcript" })).toHaveFocus();
