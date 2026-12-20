@@ -12,14 +12,33 @@ const validate=(row,now)=>{
 // Signed redirects are exact, same-origin requests. Missing private features
 // cannot turn on the public caption UI or make a browser upload audio.
 export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
-  async function request(path, method, signal, body) {
+  async function request(path, method, signal, body, check=validate) {
     const res=await fetcher(path,{method,signal,credentials:"same-origin",redirect:"error",cache:"no-store",
       ...(body && {headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
     if(res.status===404||res.status===409) return null;
     if(!res.ok)throw Error("Meeting AI state unavailable");
-    return validate(await res.json(),now);
+    return check(await res.json(),now);
   }
   return {
+    async confirmLine(state, clientLineId, text, signal) {
+      const {roomId}=validate(state,now);
+      if(!state.bothOptedIn||typeof clientLineId!=="string"||typeof text!=="string")return null;
+      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"confirm",clientLineId,text},row=>{
+        if (!uuid.test(row?.segmentId)||!Number.isSafeInteger(row.revision)||row.revision<1)
+          throw Error("Meeting AI state unavailable");
+        return {segmentId:row.segmentId,revision:row.revision};
+      });
+    },
+    async ask(state, question, signal) {
+      const {roomId}=validate(state,now);
+      if(!state.bothOptedIn||typeof question!=="string")return null;
+      return request("/meeting-ai/call-speech","POST",signal,{roomId,operation:"ask",question},row=>{
+        if(!["no_answer","cited_excerpts"].includes(row?.status)||!Array.isArray(row.body)||
+          !Array.isArray(row.evidence)||!row.evidence.every(x=>x?.ref?.meetingId===roomId))
+          throw Error("Meeting AI state unavailable");
+        return row;
+      });
+    },
     read:signal=>request("/meeting-ai/call","GET",signal),
     async consent(state,optedIn,signal) {
       const {roomId,consentVersion}=validate(state,now);
@@ -31,3 +50,4 @@ export function createPublicMeetingAIClient(fetcher=fetch, now=Date.now) {
     },
   };
 }
+
