@@ -28,10 +28,13 @@ export function PublicMeetingTranscript({review,id,close}){
             {review.scope.keepApproved?"Don’t keep these lines":"Keep confirmed lines"}
           </button>
         </section>}
-        <form onSubmit={e=>{e.preventDefault();void review.ask(question);}}>
-          <label>Ask about the call
-            <input value={question} maxLength={250} onChange={e=>setQuestion(e.target.value)}/>
-          </label>{" "}<button type="submit" className="sr-button sr-secondary" disabled={review.asking||!question.trim()}>Ask transcript</button>
+        <form className="vm-transcript-question" onSubmit={e=>{e.preventDefault();void review.ask(question);}}>
+          <label>Question about shared lines
+            <input value={question} maxLength={250} onChange={e=>setQuestion(e.target.value)} placeholder="Type a question"/>
+          </label>
+          <button type="submit" className="sr-button sr-secondary" aria-label="Send question" disabled={review.asking||!question.trim()}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          </button>
         </form>
         <div role="status">
           {review.asking ? "Looking through shared lines…" : review.answer?.status==="no_answer"
