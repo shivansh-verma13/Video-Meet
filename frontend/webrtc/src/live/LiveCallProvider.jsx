@@ -329,7 +329,11 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         setRemoteStream(media);
       }
     });
-    peer.on("error", () => { if (current.current === active) finish(true, "setup"); });
+    peer.on("error", error => {
+      if (current.current !== active) return;
+      // After a connection, a closed data channel is the other person hanging up, not a failed call.
+      finish(true, !active.transportConnected ? "setup" : error?.code === "ERR_DATA_CHANNEL" ? null : "dropped");
+    });
     peer.on("close", () => { if (current.current === active) finish(true); });
     return peer;
   };

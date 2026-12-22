@@ -7,6 +7,7 @@ const validate=(row,now)=>{
     (row.bothOptedIn&&!row.optedIn)) throw Error("Meeting AI state unavailable");
   return {roomId:row.roomId,expiresAt:row.expiresAt,consentVersion:row.consentVersion,
     optedIn:row.optedIn,bothOptedIn:row.bothOptedIn,
+    ...(typeof row.peerOptedIn==="boolean"&&{peerOptedIn:row.peerOptedIn}),
     ...(Array.isArray(row.sharedLines)&&row.sharedLines.length<=80&&row.sharedLines.every(line=>
       uuid.test(line?.segmentId)&&typeof line.text==="string"&&line.text.trim()&&line.text.length<=1000)&&
       {sharedLines:row.bothOptedIn&&row.sharedLines.length===row.transcriptRevision?row.sharedLines:[]}),

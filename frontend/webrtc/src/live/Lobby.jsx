@@ -144,7 +144,7 @@ export default function Lobby({ headingRef, lead, callId, room, captionsAvailabl
         {callId ? <>
           <span className="ad-mono ad-callid-value">{callId}</span>
           <button type="button" className="ad-btn ad-btn--sm" onClick={copy}><Icon name="copy" />{copied ? "Copied" : "Copy ID"}</button>
-        </> : <span className="ad-muted">No call link yet. Start a call from Home to create one, or join with a call ID.</span>}
+        </> : <span className="ad-muted">Your call ID appears once you start your camera and microphone.</span>}
       </div>}
       <DeviceSelect id={ids.mic} label="Microphone" kind="Microphone" devices={preview.devices.audio} value={preview.audioId} enabled={live && mic && preview.devices.audio.length > 0}
         onChange={audioId => preview.start(pick({ audioId }))} />
