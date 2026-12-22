@@ -1,0 +1,54 @@
+/* Hallmark stamp: VideoMeet / Aurora Day / frosted glass + serif, one system in light and dark, tokens live in design/tokens.css */
+/* Recap review: editorial reading column with evidence beside it. Tokens only. */
+.ad-recap-head { max-width: 760px; }
+.ad-ai-note {
+  display: flex; gap: var(--ad-s3); align-items: flex-start; margin: var(--ad-s6) 0 0; padding: var(--ad-s3) var(--ad-s4); max-width: 760px;
+  border-radius: var(--ad-r); background: var(--ad-warn-wash); border: 1px solid var(--ad-warn-line); color: var(--ad-text);
+}
+.ad-ai-note .ad-icon { flex: none; margin-top: 2px; color: var(--ad-warn); }
+.ad-recap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); margin-top: var(--ad-s10); align-items: start; }
+.ad-recap-main { display: grid; gap: var(--ad-s10); }
+.ad-recap-sec { display: grid; gap: var(--ad-s4); }
+.ad-recap-sec-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ad-s3); flex-wrap: wrap; }
+.ad-recap-sec h2 { font-size: clamp(1.8rem, 3vw, 2.3rem); }
+.ad-recap-text { margin: 0; font-family: var(--ad-font-display); font-size: clamp(1.45rem, 2.6vw, 1.9rem); line-height: 1.4; max-width: 34ch; overflow-wrap: anywhere; }
+.ad-hl {
+  padding: 0 2px; border-radius: 6px; cursor: pointer; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  background: var(--ad-mark); box-shadow: inset 0 -2px 0 var(--ad-accent-text);
+  transition: background-color .2s var(--ad-ease);
+}
+.ad-hl:hover, .ad-hl[aria-pressed="true"] { background: var(--ad-glass-3); }
+.ad-root .ad-hl:focus-visible { outline: 2px solid var(--ad-focus); outline-offset: 2px; }
+.ad-recap-edit textarea { width: 100%; resize: vertical; }
+.ad-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ad-s4); }
+.ad-checks li { display: grid; gap: 2px; padding-bottom: var(--ad-s4); border-bottom: 1px solid var(--ad-line); }
+.ad-checks li:last-child { border-bottom: 0; }
+.ad-check { display: flex; gap: var(--ad-s3); align-items: flex-start; font-weight: 600; cursor: pointer; }
+.ad-check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ad-accent-text); cursor: pointer; }
+.ad-checks .ad-small { padding-left: 36px; }
+.ad-recap-side { display: grid; gap: var(--ad-s5); position: sticky; top: var(--ad-s6); }
+.ad-evidence, .ad-who { padding: var(--ad-s6); display: grid; gap: var(--ad-s3); }
+.ad-evidence h2, .ad-who h2 { font-size: 1.7rem; }
+.ad-evidence blockquote { margin: 0; padding-left: var(--ad-s4); border-left: 2px solid var(--ad-line-2); font-size: 1.05rem; }
+.ad-evidence mark { background: var(--ad-mark); color: inherit; border-radius: 4px; padding: 0 2px; }
+.ad-who ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ad-s4); }
+.ad-who li { display: flex; gap: var(--ad-s3); color: var(--ad-text-2); }
+.ad-who li .ad-icon { flex: none; margin-top: 2px; color: var(--ad-accent-text); }
+.ad-who strong { color: var(--ad-text); }
+.ad-recap-bar { margin-top: var(--ad-s10); padding-top: var(--ad-s6); border-top: 1px solid var(--ad-line); display: grid; gap: var(--ad-s3); max-width: 760px; }
+.ad-recap-actions { display: flex; gap: var(--ad-s3); flex-wrap: wrap; }
+
+/* Sample frame, used when nobody is signed in */
+.ad-sample-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ad-s3); flex-wrap: wrap; padding: var(--ad-s4) clamp(20px, 4vw, 48px); }
+.ad-sample-main { max-width: 1040px; margin: 0 auto; padding: var(--ad-s6) clamp(20px, 4vw, 40px) var(--ad-s16); }
+.ad-sample-main:focus { outline: none; }
+.ad-sample-main h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); line-height: 1; }
+.ad-sample-main h2 { font-size: clamp(1.9rem, 3.4vw, 2.5rem); }
+
+@media (max-width: 860px) {
+  .ad-recap { grid-template-columns: minmax(0, 1fr); }
+  .ad-recap-side { position: static; }
+  .ad-recap-actions .ad-btn { flex: 1 1 220px; }
+}
+.ad-recap-sec h2, .ad-evidence h2, .ad-who h2 { text-wrap: balance; }
+.ad-hl:active { transform: translateY(1px); }

@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 
-const blank={phase:"off",drafts:[],shared:[],answer:null,busy:false,scope:null,error:""};
+const blank={phase:"off",drafts:[],shared:[],answer:null,busy:false,scope:null,error:"",notice:""};
+export const PEER_WITHDREW="The other participant turned captions off. Captions are off until you both agree again.";
 const noCaps="Captions couldn’t start on this device. The call still works.";
 const available=(runtime)=>typeof runtime?.createCapture==="function"&&typeof runtime?.client?.read==="function";
 
@@ -36,7 +37,12 @@ export function usePublicMeetingCaptions(runtime,{connected,callId,track,muted})
         if(current.current!==rec||version!==rec.revision||rec.choosing||rec.keeping)return;
         // A changed local version means the earlier transcript cannot be reused.
         const changed=state?.roomId!==rec.scope?.roomId||state?.consentVersion!==rec.scope?.consentVersion;
+        // Both had agreed, and in the same meeting that is no longer true. This poll is never one that overlaps
+        // this person's own choice (those are dropped above), so the other person withdrew.
+        const peerWithdrew=Boolean(rec.scope?.bothOptedIn&&!state?.bothOptedIn&&state?.roomId===rec.scope.roomId);
         rec.scope=state;
+        if(peerWithdrew)patch(rec,{notice:PEER_WITHDREW});
+        else if(state?.bothOptedIn)patch(rec,{notice:""});
         if(changed||!state?.bothOptedIn) {
           stopCapture(rec);
           patch(rec,{drafts:[],shared:[],partial:"",answer:null,phase:"off",busy:false});
@@ -110,7 +116,7 @@ export function usePublicMeetingCaptions(runtime,{connected,callId,track,muted})
     if(!currentScope()||rec.choosing)return;
     rec.choosing=true;rec.revision++;rec.paused=true;
     stopCapture(rec);
-    patch(rec,{busy:true,phase:"off",drafts:[],shared:[],answer:null,partial:"",error:""});
+    patch(rec,{busy:true,phase:"off",drafts:[],shared:[],answer:null,partial:"",error:"",notice:""});
     const before=rec.scope;
     try{
       const changed=await runtime.client.consent(before,optedIn,rec.abort.signal);

@@ -1,7 +1,12 @@
 import {startNotesExport} from "../meeting-note/export-handoff.mjs";
 import React,{useEffect,useRef,useState} from "react";
+import {Link,useInRouterContext} from "react-router-dom";
+import {base} from "./fixtures.js";
 
-export function PublicMeetingHistory({client}){
+// `waitForSaved`: the person just left a call with kept lines. Saving happens a moment after hang-up, so an empty
+// list is retried a few times before it is reported as empty.
+export function PublicMeetingHistory({client,waitForSaved=false}){
+  const inRouter=useInRouterContext(),retries=useRef(waitForSaved?5:0),retryTimer=useRef(null);
   const exportJob=useRef(null),pending=useRef(null),[recaps,setRecaps]=useState([]),[selected,setSelected]=useState(""),[answer,setAnswer]=useState(null),
     [status,setStatus]=useState(""),[question,setQuestion]=useState(""),[confirmRemove,setConfirmRemove]=useState(false);
   const recap=recaps.find(item=>item.roomId===selected)??recaps[0]??null;
@@ -23,11 +28,13 @@ export function PublicMeetingHistory({client}){
     })();
   }
   function refresh(){run(s=>client.history(s),result=>{
-    setRecaps(Array.isArray(result?.recaps)?result.recaps:result?.recap?[result.recap]:[]);
+    const list=Array.isArray(result?.recaps)?result.recaps:result?.recap?[result.recap]:[];
+    setRecaps(list);
+    if(!list.length&&retries.current>0){retries.current--;retryTimer.current=setTimeout(refresh,1000);}
   },"Loading saved recap…");}
   useEffect(()=>{
     refresh();
-    return ()=>{const old=pending.current;pending.current=null;old?.abort();exportJob.current?.abort();exportJob.current=null;};
+    return ()=>{clearTimeout(retryTimer.current);const old=pending.current;pending.current=null;old?.abort();exportJob.current?.abort();exportJob.current=null;};
   },[client]);
   function openNotes(){
     if(!recap?.canExport||!client.notesOrigin||exportJob.current)return;
@@ -58,6 +65,7 @@ export function PublicMeetingHistory({client}){
       <h3>{recap===recaps[0]?"Latest saved recap":"Saved recap"}</h3>
       <ul>{recap.lines.map(x=><li key={x.segmentId}>{x.text}</li>)}</ul>
       <p>These are confirmed transcript lines. They expire after one day.</p>
+      {client.recapDrafts===true&&inRouter&&recap.epoch&&<p><Link className="sr-button" to={base+"/recap/"+encodeURIComponent(recap.roomId)+"?epoch="+encodeURIComponent(recap.epoch)}>Review draft recap</Link> A private draft built from these lines. You approve it before anything is shared.</p>}
       {recap.canExport&&client.notesOrigin&&<p><button type="button" className="sr-button sr-secondary" onClick={openNotes}>
         Open in Notes</button> You’ll sign in separately and confirm the save.</p>}
       {confirmRemove ? <div role="group" aria-label="Remove saved recap">

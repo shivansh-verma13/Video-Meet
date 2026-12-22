@@ -25,7 +25,7 @@ test("a signed-out VideoMeet user can use the workspace without visiting Notes",
 });
 test("only a deliberate export opens Notes; blocking the popup leaves the recap available",async()=>{
   const env=renderAt("/screening/record",signedIn);
-  fireEvent.click(screen.getByRole("button",{name:"Approve recap and tasks"}));
+  fireEvent.click(screen.getByRole("button",{name:"Approve recap"}));
   fireEvent.click(screen.getByRole("link",{name:"Save to Notes"}));
   expect(env.open).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"Open Notes to review"}));
@@ -52,7 +52,7 @@ test("explicit export registers only the approved recap and selected tasks, then
   }} />} /></Routes></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Edited fictional decision" } });
   fireEvent.click(screen.getByLabelText("Ask Inez to confirm the print deadline"));
-  fireEvent.click(screen.getByRole("button", { name: "Approve recap and tasks" }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve recap" }));
   fireEvent.click(screen.getByRole("link", { name: "Save to Notes" }));
   expect(screen.getByText("Edited fictional decision")).toBeVisible();
   expect(screen.getByText("Send the entrance sign proof to Inez")).toBeVisible();
