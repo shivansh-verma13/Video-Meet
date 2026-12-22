@@ -6,6 +6,7 @@ import "../design/tokens.css";
 import "../design/aurora.css";
 import "./shell.css";
 import { Brand, Icon } from "./Icon.jsx";
+import { PageLoader } from "../screening/LoadingStatus.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 
 export const homePath = base + "/home";
@@ -44,5 +45,7 @@ export function signedInTarget(state) {
 }
 
 export function AppLoading({ theme }) {
-  return <div className="ad-root" data-theme={theme}><p className="ad-loading" role="status">Checking your VideoMeet session…</p></div>;
+  return <div className="ad-root" data-theme={theme}>
+    <PageLoader slowNote="The account service may be waking up. This can take up to a minute.">Checking your VideoMeet session…</PageLoader>
+  </div>;
 }

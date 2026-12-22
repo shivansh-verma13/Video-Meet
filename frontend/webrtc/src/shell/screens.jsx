@@ -6,7 +6,7 @@ import MeetingRow, { EmptyState, RowList } from "./MeetingRow.jsx";
 import { Icon } from "./Icon.jsx";
 import { meetingsFor } from "./sample-data.js";
 import { useSavedMeetings } from "./useSavedMeetings.js";
-import { InlineLoading } from "../screening/LoadingStatus.jsx";
+import { ListSkeleton } from "../screening/LoadingStatus.jsx";
 import { createCallMessage, parseCallId } from "../live/call-rooms-client.js";
 
 function greeting(date) {
@@ -39,7 +39,7 @@ function listsFor(preview, saved) {
 const SavedNote = ({ local }) => <p className="ad-small ad-sample">Only calls where you both kept lines are listed, up to the six most recent. {local ? "This local version removes them after 24 hours or when the server stops." : "They’re removed after 24 hours."}</p>;
 // Loading and failure replace the list, so neither is ever reported as "nothing here".
 function SavedState({ saved, children }) {
-  if (saved.status === "loading") return <InlineLoading>Loading your meetings…</InlineLoading>;
+  if (saved.status === "loading") return <ListSkeleton>Loading your meetings…</ListSkeleton>;
   if (saved.status === "failed") return <div className="ad-glass ad-empty" role="alert"><strong>Couldn’t load your meetings</strong>
     <p><button type="button" className="ad-btn ad-btn--sm" onClick={saved.reload}>Try again</button></p></div>;
   return children;

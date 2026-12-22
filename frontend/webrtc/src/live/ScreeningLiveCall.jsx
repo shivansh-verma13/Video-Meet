@@ -234,9 +234,11 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
     roomId && ["waiting", "here"].includes(room.status) && !isBusy ? roomCopy : "Ready to call.";
   const loadingCall = !mediaError && !connectionError && !remotePlaying &&
     Boolean(callAccepted || answering || dialing || (!isIncoming && (!stream || !me)));
+  // Still getting the camera or the call server: the wait takes the stage and the call ID panel follows.
+  const settingUp = loadingCall && !callAccepted && !answering && !dialing;
   const hangUpLabel = answering ? "Cancel answer" : isIncoming ? "Decline" : dialing ? "Cancel call" : "Hang up";
   return <>
-    <div ref={stageLayout} className={"ad-stage vm-open-stage" + (isBusy ? " vm-open-stage--busy" : "") + (showTranscript ? " vm-open-stage--transcript" : "") + (leaving ? " ad-stage--leaving" : "")}>
+    <div ref={stageLayout} className={"ad-stage vm-open-stage" + (isBusy ? " vm-open-stage--busy" : "") + (settingUp ? " vm-open-stage--setup" : "") + (showTranscript ? " vm-open-stage--transcript" : "") + (leaving ? " ad-stage--leaving" : "")}>
       <div className="ad-stage-main">
         <h1 className="ad-sr" ref={headingRef} tabIndex={-1}>Live call</h1>
         <section className="sr-live-room" aria-label="Video stage">
@@ -252,7 +254,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
                 : latest && <div className="vm-stage-caption"><strong>{latest.speaker}</strong><p>{latest.text}</p></div>}
             </div>
             <p role="status" className={loadingCall ? "sr-live-status vm-live-connecting" : "sr-live-status ad-stage-status"}>
-              {loadingCall ? <><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
+              {loadingCall ? <><span className="vm-pulse" aria-hidden="true"><i /><i /><i /></span><LoadingMark /><strong>{state}</strong><small>Call controls are below.</small></> : state}
             </p>
           </div>
         </section>
@@ -277,7 +279,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
           {publicCaptions?.phase==="preparing" && <p className="sr-live-status ad-note ad-note--stage" role="status">Starting captions...</p>}
         </div>}
 
-        {roomId && <section hidden={isBusy} className="ad-connect" aria-label="Call link">
+        {roomId && <section hidden={isBusy || settingUp} className="ad-connect" aria-label="Call link">
           <h2>Call link</h2>
           <p className="ad-small" data-room-status={room.status}>{roomCopy || "Share the call link with the one person you want to talk to."}</p>
           <div className="ad-connect-row">
@@ -287,7 +289,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
           {!roomIsHost && room.peerPresent && <button type="button" className="ad-btn ad-btn--pri ad-btn--sm" disabled={!ready} onClick={() => callUser()}>Ask to join again</button>}
           {callEnded && hadCall.current && <p className="ad-small">When you leave, your meeting history opens. Saved recaps appear there.</p>}
         </section>}
-        {!roomId && <section hidden={isBusy} className="ad-connect" aria-label="Connect with another participant">
+        {!roomId && <section hidden={isBusy || settingUp} className="ad-connect" aria-label="Connect with another participant">
           <h2>Connect with another participant</h2>
           <div className="ad-connect-id">
             <label className="ad-label" htmlFor="sr-my-call-id">My call ID</label>

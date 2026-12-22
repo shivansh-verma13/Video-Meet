@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base } from "../screening/fixtures.js";
-import { InlineLoading } from "../screening/LoadingStatus.jsx";
+import { DocumentSkeleton } from "../screening/LoadingStatus.jsx";
 import { Icon } from "./Icon.jsx";
 import "./recap.css";
 
@@ -101,7 +101,7 @@ export default function LiveRecapScreen({ client, roomId, epoch }) {
   const save = () => run("save", signal => client.edit(view, { summary, items }, signal), "Draft saved. Review it, then approve.");
   const approve = () => run("approve", signal => client.approve(view, signal), "Approved. Editing the draft will ask for approval again.");
 
-  if (phase === "loading") return <><header className="ad-recap-head"><h1 tabIndex={-1}>Draft recap</h1></header><InlineLoading>Loading your draft…</InlineLoading></>;
+  if (phase === "loading") return <><header className="ad-recap-head"><h1 tabIndex={-1}>Draft recap</h1></header><DocumentSkeleton>Loading your draft…</DocumentSkeleton></>;
   if (phase === "missing") return <Notice title="This recap isn’t available">
     <p>The saved lines may have expired (they’re kept for one day) or been removed by either person. A removed recap can’t be restored.</p></Notice>;
   if (phase === "expired") return <Notice title="This recap has expired"><p>The saved lines it came from are no longer kept, so the draft is gone too.</p></Notice>;

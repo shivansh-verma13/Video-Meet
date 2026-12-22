@@ -38,7 +38,6 @@
 .ad-lobby-fill { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--ad-s6) var(--ad-s6) 112px; }
 .ad-lobby-state { display: grid; justify-items: center; gap: var(--ad-s3); max-width: 36ch; text-align: center; }
 .ad-lobby-state p { color: var(--ad-on-stage-2); }
-.ad-lobby-state .vm-loading-mark { font-size: 1.6rem; color: var(--ad-gold); }
 .ad-lobby-state-icon { display: grid; place-items: center; }
 .ad-lobby-state-icon .ad-icon { width: 28px; height: 28px; }
 .ad-lobby-video .ad-btn { background: var(--ad-stage-hover); color: var(--ad-on-stage); border-color: var(--ad-stage-line); }
@@ -185,7 +184,7 @@
   position: absolute; z-index: 5; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--ad-s2); margin: 0;
   padding: var(--ad-s6) var(--ad-s6) var(--ad-dock-top); color: var(--ad-on-stage); text-align: center; text-wrap: balance; pointer-events: none;
 }
-.ad-stage .vm-live-connecting .vm-loading-mark { font-size: 2rem; color: var(--ad-gold); }
+.ad-stage .vm-live-connecting .vm-loading-mark { font-size: 3rem; margin-bottom: var(--ad-s3); color: var(--ad-gold); }
 .ad-stage .vm-live-connecting strong { font-family: var(--ad-font-display); font-weight: 400; font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.1; }
 .ad-stage .vm-live-connecting small { color: var(--ad-on-stage-2); font-size: .9rem; }
 .ad-stage .ad-stage-status {
@@ -298,15 +297,51 @@
 .ad-live-gate h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); line-height: 1.05; }
 .ad-live-gate-actions { display: flex; gap: var(--ad-s3); flex-wrap: wrap; }
 .ad-lobby-panel h1, .ad-connect h2, .vm-stage-transcript h2, .ad-cue strong { text-wrap: balance; }
-.ad-stage .ad-stage-status, .ad-lobby-state .vm-loading-mark { font-variant-numeric: tabular-nums; }
+.ad-stage .ad-stage-status { font-variant-numeric: tabular-nums; }
 .ad-live .ad-ctl:active:not(:disabled) { transform: translateY(1px); }
 
 /* Before anyone is on the line the status is a small pill above the dock, so it never sits under the connect panel */
-.ad-stage:not(.vm-open-stage--busy) .vm-live-connecting {
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting {
   inset: auto; left: 50%; bottom: calc(var(--ad-dock-top) + var(--ad-s3)); translate: -50% 0; width: max-content; max-width: calc(100% - var(--ad-s8));
   display: flex; align-items: center; gap: var(--ad-s2); padding: var(--ad-s1) var(--ad-s4); border-radius: var(--ad-r-pill);
   background: var(--ad-stage-glass); border: 1px solid var(--ad-stage-line);
 }
-.ad-stage:not(.vm-open-stage--busy) .vm-live-connecting strong { font-family: var(--ad-font); font-size: .9rem; font-weight: 500; }
-.ad-stage:not(.vm-open-stage--busy) .vm-live-connecting small { display: none; }
-.ad-stage:not(.vm-open-stage--busy) .vm-live-connecting .vm-loading-mark { font-size: 1rem; }
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting strong { font-family: var(--ad-font); font-size: .9rem; font-weight: 500; }
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting small { display: none; }
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting .vm-loading-mark { font-size: 1rem; }
+
+.ad-live-main > .vm-skeleton { padding: var(--ad-s2) clamp(20px, 4vw, 48px) var(--ad-s12); }
+
+/* The call ID and its Copy button share one row, and the whole ID stays readable on a phone */
+.ad-connect-id .ad-connect-row { flex-wrap: nowrap; }
+.ad-connect-id .ad-connect-row .ad-field { flex: 1 1 0; font-size: .86rem; padding: 0 var(--ad-s3); text-align: center; }
+.ad-connect-id .ad-connect-row .ad-btn { flex: 0 0 auto; padding: 0 var(--ad-s4); }
+
+/* Phones: brand and the way back share a line */
+@media (max-width: 480px) {
+  .ad-live-bar { padding-inline: var(--ad-s4); }
+  .ad-live-bar-right { display: contents; }
+  .ad-live-bar-right > .ad-theme { order: 3; margin-left: auto; }
+  .ad-live-bar-right > .ad-btn { order: 2; margin-left: auto; }
+}
+
+/* Big waits get the pulse rings; the one-line pill keeps the small ring */
+.ad-stage .vm-live-connecting .vm-pulse { margin-bottom: var(--ad-s4); }
+.ad-stage .vm-live-connecting > .vm-loading-mark { display: none; }
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting .vm-pulse { display: none; }
+.ad-stage:not(.vm-open-stage--busy):not(.vm-open-stage--setup) .vm-live-connecting > .vm-loading-mark { display: inline-block; margin: 0; }
+.ad-cue { top: 20%; }
+
+/* Phones: brand, theme switch and a back arrow fit on one line */
+@media (max-width: 480px) {
+  .ad-live-bar { flex-wrap: nowrap; }
+  .ad-live-bar-right { display: flex; flex-wrap: nowrap; gap: var(--ad-s2); }
+  .ad-live-bar-right > .ad-theme { order: 0; margin-left: 0; }
+  .ad-live-bar-right > .ad-theme button { min-width: 36px; padding: 0 var(--ad-s2); }
+  .ad-live-bar-right > .ad-btn { order: 0; margin-left: 0; width: 40px; min-width: 40px; padding: 0; gap: 0; font-size: 0; }
+}
+
+@media (max-width: 420px) {
+  .ad-connect-id .ad-connect-row .ad-btn .ad-icon { display: none; }
+  .ad-connect-id .ad-connect-row .ad-field { font-size: .78rem; padding: 0 var(--ad-s2); }
+}

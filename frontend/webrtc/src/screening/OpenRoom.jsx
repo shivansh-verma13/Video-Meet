@@ -1,3 +1,4 @@
+import { LoadingMark } from "./LoadingStatus.jsx";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { base, decisions, recordSource, sampleMeeting } from "./fixtures.js";
@@ -58,7 +59,7 @@ export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, si
           <Link className={"ad-btn ad-btn--lg" + (hasLiveEntry ? "" : " ad-btn--pri")} to={base + "/room"}>Explore the sample</Link>
         </div>
         <p className="ad-hero-note">No account needed for the sample.</p>
-        {accountsStatus === "connecting" && <p className="ad-hero-note" role="status">Connecting to VideoMeet accounts… Calling options will appear here.</p>}
+        {accountsStatus === "connecting" && <p className="ad-hero-note ad-hero-wait" role="status"><LoadingMark />Connecting to VideoMeet accounts… Calling options will appear here.</p>}
         {accountsStatus === "unavailable" && <>
           <p className="ad-hero-note" role="status">We couldn’t reach VideoMeet accounts, so calling options aren’t showing yet.</p>
           <div className="ad-actions"><button type="button" className="ad-btn ad-btn--sm" onClick={onRetryAccounts}>Try again</button></div>

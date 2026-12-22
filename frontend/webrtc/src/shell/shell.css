@@ -77,7 +77,7 @@
 .ad-auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 6vw, 80px); align-items: center; width: 100%; max-width: 1040px; margin: 0 auto; padding: clamp(24px, 5vw, 64px) clamp(20px, 4vw, 32px) var(--ad-s16); }
 .ad-auth:focus { outline: none; }
 .ad-auth-card { padding: clamp(24px, 4vw, 44px); display: grid; gap: var(--ad-s5); }
-.ad-auth-card h1 { font-size: clamp(2.4rem, 5vw, 3.4rem); }
+.ad-auth-card h1 { font-size: clamp(2.2rem, 3.4vw, 2.75rem); }
 .ad-auth-form { display: grid; gap: var(--ad-s3); }
 .ad-auth-form small { color: var(--ad-text-3); margin-top: calc(-1 * var(--ad-s1)); }
 .ad-auth-form .ad-btn { margin-top: var(--ad-s2); }
@@ -139,3 +139,24 @@
 .ad-account-block details { display: grid; gap: var(--ad-s3); }
 .ad-account-block summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .ad-account-back { margin-top: var(--ad-s8); }
+
+/* Loaders that own a whole area */
+.ad-root > .vm-loader { min-height: 100vh; min-height: 100dvh; }
+.ad-btn .vm-loading-mark { font-size: 1.05rem; }
+
+/* Saved-recap history: labels above their controls, one control height, buttons only as wide as their text */
+.ad-history .or-followups { justify-items: start; }
+.ad-history .or-followups > form { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ad-s3); }
+.ad-history .or-followups label { display: grid; gap: var(--ad-s2); font-weight: 500; color: var(--ad-text-2); }
+.ad-history .or-followups > form label { flex: 1 1 16rem; }
+.ad-history .or-followups input, .ad-history .or-followups select { width: 100%; min-height: 48px; border-radius: var(--ad-r-pill); padding: 0 var(--ad-s5); }
+.ad-history .sr-button { min-height: 48px; justify-content: center; padding: 0 var(--ad-s6); }
+.ad-history .sr-button:disabled { cursor: default; color: var(--ad-text-3); background: var(--ad-glass); border-color: var(--ad-line); }
+@media (max-width: 560px) {
+  .ad-history .or-followups > form > .sr-button { flex: 1 1 100%; }
+}
+
+/* Phones: the sign-in bar stays on one line; the same sample link sits under the form */
+@media (max-width: 480px) {
+  .ad-auth-frame .ad-bar-right > .ad-btn { display: none; }
+}

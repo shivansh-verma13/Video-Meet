@@ -35,9 +35,9 @@ export function Icon({ name, off = false }) {
   return <svg className="ad-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths[name]}{off && <path d="M4 4l16 16" />}</svg>;
 }
 
-export function Brand() {
+export function Brand({ markOnly = false }) {
   return <>
     <span className="ad-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></svg></span>
-    VideoMeet
+    {!markOnly && "VideoMeet"}
   </>;
 }

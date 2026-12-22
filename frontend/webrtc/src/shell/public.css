@@ -57,7 +57,7 @@
 .ad-sample-stage figcaption { bottom: var(--ad-s3); left: var(--ad-s3); }
 .ad-stage-self { bottom: var(--ad-s3); right: var(--ad-s3); }
 .ad-sample-stage .vm-sample-image-status { position: absolute; top: var(--ad-s12); left: var(--ad-s3); max-width: calc(100% - var(--ad-s6)); }
-.ad-public .vm-inline-loading { display: flex; align-items: center; gap: var(--ad-s3); width: fit-content; max-width: 100%; min-height: 44px; padding: var(--ad-s2) var(--ad-s4); border-radius: var(--ad-r); background: var(--ad-glass-3); border: 1px solid var(--ad-line-2); color: var(--ad-text); font-weight: 500; }
+.ad-public .vm-inline-loading:not(.ad-sr) { width: fit-content; max-width: 100%; min-height: 44px; padding: var(--ad-s2) var(--ad-s4); border-radius: var(--ad-r); background: var(--ad-glass-3); border: 1px solid var(--ad-line-2); color: var(--ad-text); font-weight: 500; }
 .ad-public .vm-sample-image-error { padding: var(--ad-s3) var(--ad-s4); border-radius: var(--ad-r); background: var(--ad-glass-3); border: 1px solid var(--ad-line-2); color: var(--ad-text); }
 .ad-controls { display: flex; flex-wrap: wrap; gap: var(--ad-s3); margin-top: var(--ad-s4); }
 .ad-controls .ad-btn[aria-pressed="true"] { border-color: var(--ad-focus); background: var(--ad-glass-3); }
@@ -86,4 +86,17 @@
 }
 @media (max-width: 420px) {
   .ad-public-bar > .ad-theme button { min-width: 36px; padding: 0 var(--ad-s2); }
+}
+
+.ad-hero-wait { display: flex; align-items: center; gap: var(--ad-s3); }
+.ad-hero-wait .vm-loading-mark { color: var(--ad-accent-text); }
+
+/* Phones: links sit in even columns and the sample notice stays on one row */
+@media (max-width: 560px) {
+  .ad-public-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .ad-public-nav:empty { display: none; }
+  .ad-public-nav > .ad-btn { width: 100%; padding-inline: var(--ad-s2); white-space: nowrap; background: var(--ad-glass); border-color: var(--ad-line); }
+  .ad-public-nav > .ad-btn:only-child { grid-column: 1 / -1; }
+  .ad-public-strip { flex-wrap: nowrap; }
+  .ad-public-strip a { white-space: nowrap; }
 }
