@@ -101,6 +101,35 @@
   force = true
   signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
 
+# Recap drafts. The origin returns 404 until VIDEOMEET_PUBLIC_RECAP_DRAFTS allows them.
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/recaps"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/recaps"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/recap"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/recap"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/recap-edit"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/recap-edit"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
+[[redirects]]
+  from = "https://videomeeet.netlify.app/meeting-ai/recap-approve"
+  to = "https://videomeet-portfolio-accounts.onrender.com/netlify/meeting-ai/recap-approve"
+  status = 200
+  force = true
+  signed = "VIDEOMEET_NETLIFY_PROXY_SECRET"
+
 # Rewrite only known SPA URLs. Nonexistent assets and unrelated API paths remain 404s.
 [[redirects]]
   from = "/screening"

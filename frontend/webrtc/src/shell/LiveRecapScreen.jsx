@@ -159,7 +159,7 @@ export default function LiveRecapScreen({ client, roomId, epoch }) {
           <ul>
             <li><Icon name="user" /><span><strong>You</strong> can see and edit this draft.</span></li>
             <li><Icon name="lock" /><span><strong>The other person</strong> has their own separate draft. They don’t see yours.</span></li>
-            <li><Icon name="doc" /><span><strong>Notes</strong> gets nothing unless you save to it as a separate step.</span></li>
+            <li><Icon name="doc" /><span><strong>Notes</strong> never gets this draft. Saving to Notes sends the confirmed lines, as a separate step.</span></li>
           </ul>
         </section>
       </aside>

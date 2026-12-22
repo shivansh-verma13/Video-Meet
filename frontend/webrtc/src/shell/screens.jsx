@@ -36,7 +36,7 @@ function listsFor(preview, saved) {
     }))),
   };
 }
-const SavedNote = () => <p className="ad-small ad-sample">Only calls where you both kept lines are listed, up to the six most recent. This local version removes them after 24 hours or when the server stops.</p>;
+const SavedNote = ({ local }) => <p className="ad-small ad-sample">Only calls where you both kept lines are listed, up to the six most recent. {local ? "This local version removes them after 24 hours or when the server stops." : "They’re removed after 24 hours."}</p>;
 // Loading and failure replace the list, so neither is ever reported as "nothing here".
 function SavedState({ saved, children }) {
   if (saved.status === "loading") return <InlineLoading>Loading your meetings…</InlineLoading>;
@@ -123,7 +123,7 @@ export function Home({ username, preview, liveAvailable, createCall, recapClient
       <h2 id="ad-today">{real ? "Recent meetings" : "Today"}<span className="ad-sub">{today}</span></h2>
       <SavedState saved={saved}>{meetings.length ? <RowList label={real ? "Recent meetings" : "Today’s meetings"}>{rows(meetings)}</RowList>
         : <EmptyState title="No meetings yet">{real ? "Calls where you both kept lines will be listed here." : "Calls you make or join will be listed here with the state of their recap."}</EmptyState>}</SavedState>
-      {real && <SavedNote />}
+      {real && <SavedNote local={recapClient.local} />}
     </section>
     {!pending && <section className="ad-sec" aria-labelledby="ad-needs">
       <h2 id="ad-needs">Needs you</h2>
@@ -153,7 +153,7 @@ export function Meetings({ preview, historyClient, recapClient }) {
     {(real || meetings.length > 0 || !historyClient) && <section className="ad-sec ad-sec--tight" aria-label="Meeting list">
       <SavedState saved={saved}>{shown.length ? <RowList label="Meetings">{rows(shown)}</RowList>
         : <EmptyState title={meetings.length ? "No meetings match this filter" : "No meetings yet"}>{meetings.length ? "Choose another filter to see the rest." : real ? "Calls where you both kept lines will be listed here." : "Calls you make or join will be listed here."}</EmptyState>}</SavedState>
-      {real && <SavedNote />}
+      {real && <SavedNote local={recapClient.local} />}
     </section>}
     {historyClient && <div className="ad-history"><PublicMeetingHistory client={historyClient} waitForSaved={afterCall} onRemoved={saved.reload} /></div>}
     {sample && <SampleNote />}
@@ -169,7 +169,7 @@ export function FollowUps({ preview, recapClient }) {
     <section className="ad-sec ad-sec--tight" aria-label="Follow-up list">
       <SavedState saved={saved}>{followUps.length ? <RowList label="Follow-ups">{rows(followUps)}</RowList>
         : <EmptyState title="No follow-ups yet">Approve a recap and its follow-ups will be collected here.</EmptyState>}</SavedState>
-      {real && <SavedNote />}
+      {real && <SavedNote local={recapClient.local} />}
     </section>
     {sample && <SampleNote />}
   </>;

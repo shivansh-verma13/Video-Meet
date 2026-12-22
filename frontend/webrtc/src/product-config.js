@@ -40,14 +40,16 @@ export async function loadVideoMeetConfig({ offline = false, origin, fetchImpl, 
           ...(localMeetingAI ? {
             publicCaptionRuntime:{createCapture:createPublicCaptionCapture,client:createPublicMeetingAIClient(fetchImpl)},
             publicHistoryClient:{...createPublicMeetingHistoryClient(fetchImpl,null),recapDrafts:config.recapDraftsEnabled===true},
-            ...(config.recapDraftsEnabled === true ? {recapClient:createRecapClient(fetchImpl)} : {}),
+            ...(config.recapDraftsEnabled === true ? {recapClient:{...createRecapClient(fetchImpl),local:true}} : {}),
           } : {})}
       : netlifyPilot && allowPublicCalling
       ? {signalingUrl:config.signalingOrigin,...createPublicCallClient(fetchImpl),
           ...(config.publicMeetingAI === true ? {
             publicCaptionRuntime:{createCapture:createPublicCaptionCapture,client:createPublicMeetingAIClient(fetchImpl)},
-            publicHistoryClient:createPublicMeetingHistoryClient(fetchImpl,
+            publicHistoryClient:{...createPublicMeetingHistoryClient(fetchImpl,
               config.notesOrigin === "https://nottepaddapp.netlify.app" ? config.notesOrigin : null),
+              ...(config.recapDraftsEnabled === true ? {recapDrafts:true} : {})},
+            ...(config.recapDraftsEnabled === true ? {recapClient:createRecapClient(fetchImpl)} : {}),
           } : {})}
       : {signalingUrl:config.callMode==="off" || config.callMode==="public-pilot" ? null : origin};
     return {
