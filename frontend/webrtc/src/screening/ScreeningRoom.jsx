@@ -226,7 +226,7 @@ function PortfolioAccess({ kind, portfolio }) {
   </>;
 }
 
-export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio, signupEnabled, accountDeletionEnabled = false } = {}) {
+export default function ScreeningRoom({ productMode, authClient, exportClient, liveCallConfig, portfolio, signupEnabled, accountDeletionEnabled = false, accountsStatus, onRetryAccounts } = {}) {
   const [sampleAuth] = useState(createSampleVideoMeetAuth);
   const client = authClient ?? sampleAuth;
   const auth = useVideoMeetSession(client);
@@ -317,7 +317,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const footer = isAccountPage ? "VideoMeet account pilot" : isSamplePage ? "VideoMeet sample · fictional meeting and recap" : portfolio ? "VideoMeet portfolio" : "VideoMeet";
   return <PublicFrame ref={layout} nav={nav} strip={strip} footer={footer}>
       <Routes>
-        <Route index element={<OpenRoomLanding portfolio={portfolio} accountWorkspace={accountWorkspace} authenticated={authenticated} signupEnabled={signupEnabled === true} liveAvailable={liveAvailable} />} />
+        <Route index element={<OpenRoomLanding portfolio={portfolio} accountWorkspace={accountWorkspace} authenticated={authenticated} signupEnabled={signupEnabled === true} liveAvailable={liveAvailable} accountsStatus={accountsStatus} onRetryAccounts={onRetryAccounts} />} />
         <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(false)} />
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(true)} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}

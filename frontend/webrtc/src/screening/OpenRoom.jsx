@@ -36,7 +36,7 @@ function SampleRecap() {
   </>;
 }
 
-export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, signupEnabled, liveAvailable }) {
+export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, signupEnabled, liveAvailable, accountsStatus, onRetryAccounts }) {
   const accountPath = authenticated ? "/home" : signupEnabled ? "/sign-up" : "/sign-in";
   const accountLabel = authenticated ? "Open my workspace" : signupEnabled ? "Create a VideoMeet account" : "Go to sign-in";
   const hasLiveEntry = Boolean(liveAvailable || portfolio?.liveUrl);
@@ -58,7 +58,12 @@ export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, si
           <Link className={"ad-btn ad-btn--lg" + (hasLiveEntry ? "" : " ad-btn--pri")} to={base + "/room"}>Explore the sample</Link>
         </div>
         <p className="ad-hero-note">No account needed for the sample.</p>
-        {!hasLiveEntry && <p className="ad-hero-note">Live calling isn’t available in this release.</p>}
+        {accountsStatus === "connecting" && <p className="ad-hero-note" role="status">Connecting to VideoMeet accounts… Calling options will appear here.</p>}
+        {accountsStatus === "unavailable" && <>
+          <p className="ad-hero-note" role="status">We couldn’t reach VideoMeet accounts, so calling options aren’t showing yet.</p>
+          <div className="ad-actions"><button type="button" className="ad-btn ad-btn--sm" onClick={onRetryAccounts}>Try again</button></div>
+        </>}
+        {!hasLiveEntry && !accountsStatus && <p className="ad-hero-note">Live calling isn’t available in this release.</p>}
         {accountWorkspace && <p>{authenticated ? "Back to your account?" : "Want your own workspace?"} <Link to={base + accountPath}>{accountLabel}</Link></p>}
         {portfolio?.signInUrl && <p>Looking for your account? <a href={portfolio.signInUrl} rel="noreferrer">Continue to VideoMeet accounts</a></p>}
       </div>

@@ -34,10 +34,18 @@ function VideoMeetEntry() {
   useEffect(() => {
     if (offlinePreview || (publicPortfolio && !netlifyAuth)) return undefined;
     let active = true;
+    let settled = false;
+    // The account service can take a while to wake, so try again before giving up.
+    const fail = () => {
+      if (!active || settled) return;
+      settled = true;
+      if (attempt < 2) setAttempt(n => n + 1);
+      else setAuthUnavailable(true);
+    };
     const controller = new AbortController();
     const deadline = window.setTimeout(() => {
       controller.abort();
-      if (netlifyAuth) setAuthUnavailable(true);
+      if (netlifyAuth) fail();
       else setAppProps({});
     }, netlifyAuth ? 12000 : 3500);
     loadVideoMeetConfig({
@@ -49,20 +57,22 @@ function VideoMeetEntry() {
       if (active && !controller.signal.aborted) setAppProps(props);
     }, () => {
       window.clearTimeout(deadline);
-      if (active) setAuthUnavailable(true);
+      fail();
     });
     return () => { active = false; window.clearTimeout(deadline); controller.abort(); };
   }, [attempt]);
 
+  const retry = () => { setAuthUnavailable(false); setAttempt(0); };
+
   if (!appProps && netlifyAuth && independentPaths.has(pathname.replace(/\/+$/, ""))) {
-    return <App productMode />;
+    return <App productMode accountsStatus={authUnavailable ? "unavailable" : "connecting"} onRetryAccounts={retry} />;
   }
   if (!appProps && authUnavailable) return <ThemeProvider><PublicFrame>
     <section className="ad-glass ad-panel ad-stack">
       <h1>VideoMeet accounts aren’t ready yet</h1>
       <p role="status">The account service may be waking up. Retry or open the sample without signing in.</p>
       <div className="ad-actions">
-        <button type="button" className="ad-btn ad-btn--pri" onClick={() => { setAuthUnavailable(false); setAttempt(n => n + 1); }}>Retry connection</button>
+        <button type="button" className="ad-btn ad-btn--pri" onClick={retry}>Retry connection</button>
         <Link className="ad-btn" to="/screening/room">Open sample</Link>
       </div>
     </section>
