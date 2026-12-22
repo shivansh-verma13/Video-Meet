@@ -79,11 +79,15 @@ export const formatUntil = expiresAt => Number.isSafeInteger(expiresAt)
   ? new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 
 // The one place the waiting / arrival / ended copy lives.
-export function roomStatusCopy({ status, role, peerName, expiresAt }) {
+// `afterCall`: a call already ended while the other person stayed on the page, so they have not asked again.
+export function roomStatusCopy({ status, role, peerName, expiresAt, afterCall = false }) {
   const until = formatUntil(expiresAt);
   switch (status) {
     case "waiting": return role === "guest" ? "Waiting for the host to let you in." : "Waiting for the other person. Share the call link.";
-    case "here": return role === "guest"
+    case "here": if (afterCall) return role === "guest"
+      ? (peerName || "The host") + " is still here. Ask to join again when you’re ready."
+      : (peerName || "They") + (peerName ? " is" : "’re") + " still here. They can ask to join again.";
+      return role === "guest"
       ? "Waiting for " + (peerName || "the host") + " to let you in."
       : peerName ? peerName + " is here and wants to join." : "They’re here and want to join.";
     case "left": return (peerName || "They") + " left. They can rejoin with the same link" + (until ? " until " + until : "") + ".";

@@ -28,5 +28,8 @@ test("join acknowledgements and status copy follow the contract", () => {
   expect(readJoinAck({ ok: false, reason: "busy" }).status).toBe("busy");
   expect(readJoinAck({ ok: false, reason: "anything" }).status).toBe("unavailable");
   expect(roomStatusCopy({ status: "here", role: "host", peerName: "Sam" })).toBe("Sam is here and wants to join.");
+  expect(roomStatusCopy({ status: "here", role: "host", peerName: "Sam", afterCall: true })).toBe("Sam is still here. They can ask to join again.");
+  expect(roomStatusCopy({ status: "here", role: "host", afterCall: true })).toBe("They’re still here. They can ask to join again.");
+  expect(roomStatusCopy({ status: "here", role: "guest", peerName: "Sam", afterCall: true })).toBe("Sam is still here. Ask to join again when you’re ready.");
   expect(roomStatusCopy({ status: "here", role: "host", peerName: "" })).toBe("They’re here and want to join.");
 });

@@ -255,6 +255,7 @@
 .vm-stage-transcript li { padding-top: var(--ad-s3); border-top: 1px solid var(--ad-stage-line); }
 .vm-stage-transcript li span { margin-inline-start: var(--ad-s2); color: var(--ad-on-stage-2); }
 .vm-stage-transcript blockquote { margin: var(--ad-s2) 0 0; padding-left: var(--ad-s3); border-left: 2px solid var(--ad-stage-line); }
+.vm-stage-transcript blockquote small { display: block; margin-top: var(--ad-s1); }
 .vm-stage-transcript label { display: grid; gap: var(--ad-s1); }
 .vm-stage-transcript .ad-btn { background: var(--ad-stage-hover); color: var(--ad-on-stage); border-color: var(--ad-stage-line); }
 .vm-stage-transcript .ad-field { color: var(--ad-on-stage); background: var(--ad-stage-glass); border-color: var(--ad-stage-line); }

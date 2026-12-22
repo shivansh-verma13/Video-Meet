@@ -63,7 +63,8 @@ function Controls({ mic, camera, setMic, setCamera, active }) {
     {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
   </div>;
 }
-function AccountWorkspace({ username, liveAvailable, historyClient }) {
+// `savedLists`: this deployment lists saved meetings and follow-ups on the app screens, so none are claimed empty here.
+function AccountWorkspace({ username, liveAvailable, historyClient, savedLists }) {
   return <>
     <Header eyebrow="VideoMeet account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
     <div className="or-workroom">
@@ -76,7 +77,7 @@ function AccountWorkspace({ username, liveAvailable, historyClient }) {
       </section>
     </div>
     {historyClient&&<PublicMeetingHistory client={historyClient}/> }
-    <section className="or-followups"><h2>Follow-ups</h2><p>No follow-ups yet.</p></section>
+    <section className="or-followups"><h2>Follow-ups</h2>{savedLists ? <p><Link to={base + "/follow-ups"}>See your follow-ups</Link></p> : <p>No follow-ups yet.</p>}</section>
   </>;
 }
 
@@ -273,7 +274,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   // Signed-in people go on to where they were headed (or Home). The sign-in form never shows an account view.
   const signInPage = signup => authenticated
     ? <Navigate to={signedInTarget(location.state)} replace />
-    : <VideoMeetSignIn key={signup ? "sign-up" : "sign-in"} auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} signup={signup} />;
+    : <VideoMeetSignIn key={signup ? "sign-up" : "sign-in"} auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} liveAvailable={liveAvailable} fromNotesExport={location.state?.fromNotesExport === true} signup={signup} />;
   if (isAuthPage) return <AuthFrame><Routes><Route path="sign-in" element={signInPage(false)} /><Route path="sign-up" element={signInPage(true)} /></Routes></AuthFrame>;
   if (appScreen) {
     if (!authenticated) {
@@ -283,10 +284,10 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
     const logoutError = auth.error?.kind === "logout" ? auth.error.message : null;
     return <AppShell username={auth.session.user.username} preview={Boolean(client.preview)} busy={Boolean(auth.busy)} error={logoutError} onSignOut={() => { signingOut.current = true; auth.logout(); }}>
       <Routes>
-        <Route path="home" element={<Home username={auth.session.user.username} preview={Boolean(client.preview)} liveAvailable={liveAvailable} createCall={liveCallConfig?.createCall} />} />
-        <Route path="meetings" element={<Meetings preview={Boolean(client.preview)} historyClient={liveCallConfig?.publicHistoryClient} />} />
+        <Route path="home" element={<Home username={auth.session.user.username} preview={Boolean(client.preview)} liveAvailable={liveAvailable} createCall={liveCallConfig?.createCall} recapClient={recapClient} />} />
+        <Route path="meetings" element={<Meetings preview={Boolean(client.preview)} historyClient={liveCallConfig?.publicHistoryClient} recapClient={recapClient} />} />
         {recapClient && <Route path="recap/:roomId" element={<RecapRoute client={recapClient} />} />}
-        <Route path="follow-ups" element={<FollowUps preview={Boolean(client.preview)} />} />
+        <Route path="follow-ups" element={<FollowUps preview={Boolean(client.preview)} recapClient={recapClient} />} />
         <Route path="account" element={<AccountScreen auth={{ ...auth, logout: () => { signingOut.current = true; auth.logout(); } }} preview={Boolean(client.preview)} accountDeletionEnabled={accountDeletionEnabled} />} />
       </Routes>
     </AppShell>;
@@ -321,7 +322,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(true)} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
-        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} /> : <Navigate to={base + "/sign-in"} replace />} />}
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} savedLists={Boolean(recapClient?.list)} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : productMode ? <NotesUnavailable /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />

@@ -151,7 +151,11 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
   useEffect(() => { if (publicCaptions?.scope?.bothKeepApproved) keptLines.current = true; });
   const roomEnded = Boolean(roomId) && ["unavailable", "busy", "closed", "expired", "replaced"].includes(room.status);
   useEffect(() => { if (roomEnded) onRoomEnd?.(room); }, [roomEnded, room, onRoomEnd]);
-  const roomCopy = roomId ? roomStatusCopy({ ...room, expiresAt: room.expiresAt }) : "";
+  // True once a call ended while the other person stayed; cleared when they leave the page.
+  const [stayedAfterCall, setStayedAfterCall] = useState(false);
+  useLayoutEffect(() => { if (callEnded) setStayedAfterCall(true); }, [callEnded]);
+  useLayoutEffect(() => { if (!room?.peerPresent) setStayedAfterCall(false); }, [room?.peerPresent]);
+  const roomCopy = roomId ? roomStatusCopy({ ...room, afterCall: stayedAfterCall }) : "";
   const roomIsHost = room?.role === "host";
   useLayoutEffect(() => {
     const layout = stageLayout.current;
@@ -220,7 +224,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
     !stream ? "Waiting for camera and microphone access." : !me ? "Connecting to the call server." :
     roomId && room.status === "joining" ? "Joining the call link." :
     roomId && room.status === "left" && !isBusy ? roomCopy :
-    callEnded ? "Call ended. You can call again." :
+    callEnded ? (roomId && roomIsHost ? "Call ended." : "Call ended. You can call again.") :
     roomId && ["waiting", "here"].includes(room.status) && !isBusy ? roomCopy : "Ready to call.";
   const loadingCall = !mediaError && !connectionError && !remotePlaying &&
     Boolean(callAccepted || answering || dialing || (!isIncoming && (!stream || !me)));
