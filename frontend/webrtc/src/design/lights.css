@@ -1,0 +1,80 @@
+/* Hallmark stamp: VideoMeet / Aurora Day / frosted glass + serif, one system in light and dark, tokens live in design/tokens.css */
+/*
+  "Lights down / Lights up": the call crossfades the app tokens to the dark look.
+  The colour tokens that differ between the light and dark sets are registered as typed
+  properties so the browser can interpolate them. Where @property is unsupported the
+  tokens still switch (instantly); LiveFrame then covers the swap with a short veil
+  (data-tween="no"). The saved theme is never touched: only data-theme on the call root changes.
+*/
+@property --ad-bg { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-wash-teal { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-wash-ember { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-wash-gold { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-glass { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-glass-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-glass-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-glass-bar { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-field { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-sheen { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-line { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-line-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-hi { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-text { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-text-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-text-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-accent-text { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-teal-text { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-ok { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-ok-wash { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-ok-line { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-warn { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-warn-wash { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-warn-line { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-danger { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-focus { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-focus-ring { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-orb-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-orb-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-mark { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-trk { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ad-knob { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+.ad-live[data-tween="yes"] {
+  transition:
+    --ad-bg var(--ad-lights-ms) var(--ad-ease),
+    --ad-wash-teal var(--ad-lights-ms) var(--ad-ease),
+    --ad-wash-ember var(--ad-lights-ms) var(--ad-ease),
+    --ad-wash-gold var(--ad-lights-ms) var(--ad-ease),
+    --ad-glass var(--ad-lights-ms) var(--ad-ease),
+    --ad-glass-2 var(--ad-lights-ms) var(--ad-ease),
+    --ad-glass-3 var(--ad-lights-ms) var(--ad-ease),
+    --ad-glass-bar var(--ad-lights-ms) var(--ad-ease),
+    --ad-field var(--ad-lights-ms) var(--ad-ease),
+    --ad-sheen var(--ad-lights-ms) var(--ad-ease),
+    --ad-line var(--ad-lights-ms) var(--ad-ease),
+    --ad-line-2 var(--ad-lights-ms) var(--ad-ease),
+    --ad-hi var(--ad-lights-ms) var(--ad-ease),
+    --ad-text var(--ad-lights-ms) var(--ad-ease),
+    --ad-text-2 var(--ad-lights-ms) var(--ad-ease),
+    --ad-text-3 var(--ad-lights-ms) var(--ad-ease),
+    --ad-accent-text var(--ad-lights-ms) var(--ad-ease),
+    --ad-teal-text var(--ad-lights-ms) var(--ad-ease),
+    --ad-ok var(--ad-lights-ms) var(--ad-ease),
+    --ad-ok-wash var(--ad-lights-ms) var(--ad-ease),
+    --ad-ok-line var(--ad-lights-ms) var(--ad-ease),
+    --ad-warn var(--ad-lights-ms) var(--ad-ease),
+    --ad-warn-wash var(--ad-lights-ms) var(--ad-ease),
+    --ad-warn-line var(--ad-lights-ms) var(--ad-ease),
+    --ad-danger var(--ad-lights-ms) var(--ad-ease),
+    --ad-focus var(--ad-lights-ms) var(--ad-ease),
+    --ad-focus-ring var(--ad-lights-ms) var(--ad-ease),
+    --ad-orb-a var(--ad-lights-ms) var(--ad-ease),
+    --ad-orb-b var(--ad-lights-ms) var(--ad-ease),
+    --ad-mark var(--ad-lights-ms) var(--ad-ease),
+    --ad-trk var(--ad-lights-ms) var(--ad-ease),
+    --ad-knob var(--ad-lights-ms) var(--ad-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-live[data-tween] { transition: none; }
+}

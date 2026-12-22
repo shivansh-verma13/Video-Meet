@@ -1,0 +1,72 @@
+/*
+  VideoMeet design tokens, "Aurora Day" direction (design-concepts/v5/e-aurora-day.html).
+  The only place raw colour values live. Component CSS uses var(--ad-*) only.
+  Theme is selected with data-theme="light" | "dark" on the app root element
+  (see src/design/theme.jsx); light is the default.
+*/
+:root {
+  --ad-font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --ad-font: "Inter", system-ui, sans-serif;
+  --ad-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --ad-s1: 4px; --ad-s2: 8px; --ad-s3: 12px; --ad-s4: 16px; --ad-s5: 20px;
+  --ad-s6: 24px; --ad-s8: 32px; --ad-s10: 40px; --ad-s12: 48px; --ad-s16: 64px;
+  --ad-r-sm: 12px; --ad-r: 16px; --ad-r-lg: 24px; --ad-r-xl: 32px; --ad-r-pill: 999px;
+  --ad-ease: cubic-bezier(.2, .7, .2, 1);
+
+  --ad-ember: #ff8a4c; --ad-gold: #ffc772; --ad-teal: #2dd4b8; --ad-ink-on-grad: #1a0d05;
+  --ad-grad: linear-gradient(135deg, var(--ad-ember), var(--ad-gold));
+  --ad-glow: 0 8px 32px rgba(255, 138, 76, .36);
+  --ad-glow-hi: 0 10px 48px rgba(255, 138, 76, .52);
+  --ad-btn-hi: inset 0 1px 0 rgba(255, 255, 255, .55);
+  --ad-scrim: rgba(0, 0, 0, .55);
+  --ad-lights-ms: 500ms;
+
+  /* The call stage is dark in both themes. These stay constant so text over live video keeps its contrast. */
+  --ad-on-stage: #f4f6f9; --ad-on-stage-2: #c5cdd9;
+  --ad-stage-bg: #0b0f16;
+  --ad-stage-glass: rgba(8, 10, 14, .68); --ad-stage-panel: rgba(10, 13, 19, .9); --ad-stage-solid: #0a0d13;
+  --ad-stage-line: rgba(255, 255, 255, .18); --ad-stage-hi: rgba(255, 255, 255, .12);
+  --ad-stage-ok: #5ff0b0;
+  --ad-stage-danger: #ff5d57; --ad-stage-danger-text: #ffa09b; --ad-stage-danger-wash: rgba(255, 93, 87, .22);
+  --ad-stage-hover: rgba(255, 255, 255, .12); --ad-stage-active: rgba(255, 255, 255, .16);
+  --ad-stage-focus: var(--ad-gold);
+  --ad-speak: rgba(255, 138, 76, .92); --ad-speak-soft: rgba(255, 138, 76, .3); --ad-speak-dim: rgba(255, 138, 76, .45);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --ad-bg: #edf2f7;
+  --ad-wash-teal: rgba(45, 212, 184, .36); --ad-wash-ember: rgba(255, 138, 76, .30); --ad-wash-gold: rgba(255, 199, 114, .34);
+  --ad-glass: rgba(255, 255, 255, .58); --ad-glass-2: rgba(255, 255, 255, .78); --ad-glass-3: rgba(255, 255, 255, .96);
+  --ad-glass-bar: rgba(255, 255, 255, .9); --ad-field: rgba(255, 255, 255, .86); --ad-sheen: rgba(255, 255, 255, .7);
+  --ad-line: rgba(15, 28, 48, .11); --ad-line-2: rgba(15, 28, 48, .22); --ad-hi: rgba(255, 255, 255, .95);
+  --ad-text: #0b1220; --ad-text-2: #36415a; --ad-text-3: #515c70;
+  --ad-accent-text: #9a3a06; --ad-teal-text: #0a6a5c;
+  --ad-ok: #0a6644; --ad-ok-wash: rgba(10, 102, 68, .1); --ad-ok-line: rgba(10, 102, 68, .32);
+  --ad-warn: #7a4500; --ad-warn-wash: rgba(255, 170, 40, .2); --ad-warn-line: rgba(122, 69, 0, .34);
+  --ad-danger: #b3201a;
+  --ad-shadow: 0 28px 80px rgba(28, 52, 84, .16); --ad-glass-shadow: 0 14px 44px rgba(28, 52, 84, .1);
+  --ad-focus: #9a3a06; --ad-focus-ring: rgba(154, 58, 6, .2);
+  --ad-orb-a: rgba(45, 212, 184, .5); --ad-orb-b: rgba(255, 138, 76, .42);
+  --ad-mark: rgba(255, 138, 76, .34); --ad-trk: rgba(15, 28, 48, .26); --ad-knob: #ffffff;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ad-bg: #05070b;
+  --ad-wash-teal: rgba(45, 212, 184, .17); --ad-wash-ember: rgba(255, 138, 76, .15); --ad-wash-gold: rgba(255, 199, 114, .08);
+  --ad-glass: rgba(255, 255, 255, .05); --ad-glass-2: rgba(255, 255, 255, .08); --ad-glass-3: rgba(255, 255, 255, .13);
+  --ad-glass-bar: rgba(14, 18, 26, .88); --ad-field: rgba(0, 0, 0, .3); --ad-sheen: rgba(255, 255, 255, .06);
+  --ad-line: rgba(255, 255, 255, .1); --ad-line-2: rgba(255, 255, 255, .19); --ad-hi: rgba(255, 255, 255, .1);
+  --ad-text: #f4f6f9; --ad-text-2: #b0b9c6; --ad-text-3: #8f99a8;
+  --ad-accent-text: #ffc772; --ad-teal-text: #2dd4b8;
+  --ad-ok: #3ddc97; --ad-ok-wash: rgba(61, 220, 151, .1); --ad-ok-line: rgba(61, 220, 151, .3);
+  --ad-warn: #ffc772; --ad-warn-wash: rgba(255, 199, 114, .1); --ad-warn-line: rgba(255, 199, 114, .3);
+  --ad-danger: #ff7a74;
+  --ad-shadow: 0 28px 80px rgba(0, 0, 0, .6); --ad-glass-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+  --ad-focus: #ffc772; --ad-focus-ring: rgba(255, 199, 114, .2);
+  --ad-orb-a: rgba(45, 212, 184, .3); --ad-orb-b: rgba(255, 138, 76, .28);
+  --ad-mark: rgba(255, 199, 114, .24); --ad-trk: rgba(255, 255, 255, .2); --ad-knob: #f4f6f9;
+}
