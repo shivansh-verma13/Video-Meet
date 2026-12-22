@@ -88,7 +88,9 @@ try {
       try {
         await page.getByRole("heading", { name: /a meeting you can actually use/i }).waitFor({ timeout: 3000 });
         assert.ok(requests() > 0, "account bootstrap still starts in the background");
-        assert.equal(await page.getByText("Connecting to VideoMeet accounts…").count(), 0);
+        // The landing stays usable and only notes, without blocking, that calling options are on the way.
+        await page.getByRole("status").filter({ hasText: "Calling options will appear here." }).waitFor({ timeout: 3000 });
+        assert.equal(await page.getByText(/Live calling isn.t available/).count(), 0);
         await page.getByRole("link", { name: "Explore the sample" }).click();
         await page.getByRole("heading", { name: "After Hours: Gallery Opening" }).waitFor({ timeout: 3000 });
         assert.equal(await page.locator("details.sr-brief[open]").count(), 0);
