@@ -238,3 +238,34 @@ test("after a hang-up the host is told the guest is still here, not asking, unti
   await act(async () => mockSockets[0].handlers.roompeer({ callId: ID, name: "Maya", present: true }));
   expect((await screen.findAllByText("Maya is here and wants to join.")).length).toBeGreaterThan(0);
 });
+
+test("the other person asking for captions is shown, and nothing turns on until this person allows it", async () => {
+  let state = { roomId: "11111111-1111-4111-8111-111111111111", consentVersion: 0, optedIn: false, bothOptedIn: false, peerOptedIn: true };
+  const client = {
+    read: jest.fn(async () => state),
+    consent: jest.fn(async (before, optedIn) => (state = { ...state, consentVersion: 1, optedIn, bothOptedIn: optedIn })),
+  };
+  open("?call=" + ID, undefined, { publicCaptionRuntime: { client, createCapture: jest.fn(() => ({ start: async () => true, cancel() {} })) } });
+  await join();
+  await screen.findAllByText("Waiting for the other person. Share the call link.");
+  await admit("offer-1");
+  expect(await screen.findByText("The other participant asked to turn on captions")).toBeVisible();
+  expect(client.consent).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Allow captions" }));
+  await waitFor(() => expect(screen.queryByText("The other participant asked to turn on captions")).not.toBeInTheDocument());
+  expect(client.consent.mock.calls[0][1]).toBe(true);
+});
+
+test.each([
+  ["ERR_DATA_CHANNEL", null],
+  ["ERR_ICE_CONNECTION_FAILURE", "The call dropped. You can call again."],
+])("after a connected call, a %s error is not reported as a failure to connect", async (code, message) => {
+  open("?call=" + ID);
+  await join();
+  await screen.findAllByText("Waiting for the other person. Share the call link.");
+  await admit("offer-1");
+  await act(async () => mockPeers[mockPeers.length - 1].handlers.error(Object.assign(new Error("x"), { code })));
+  expect(screen.queryByText(/Couldn.t connect the call/)).not.toBeInTheDocument();
+  if (message) expect(screen.getByText(message)).toBeVisible();
+  else expect(screen.getAllByText("Call ended.")[0]).toBeVisible();
+});

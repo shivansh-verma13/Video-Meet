@@ -138,7 +138,12 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
   const latest = segments.at(-1);
   const showTranscript = Boolean((captions||publicCaptions) && transcriptOpen);
   const stageLayoutMode = !remotePlaying ? "waiting" : selfPinned && remotePinned ? "both-pinned" : selfPinned ? "self-pinned" : remotePinned ? "remote-pinned" : "gallery";
-  const consentRequested = Boolean(captions?.consentRequested);
+  // "Not now" only hides this request; nothing is captioned either way until this person turns captions on.
+  const [declined, setDeclined] = useState(false);
+  const peerAsked = Boolean(publicCaptions?.scope?.peerOptedIn && !publicCaptions.scope.optedIn);
+  useEffect(() => { if (!peerAsked) setDeclined(false); }, [peerAsked]);
+  const askedByPeer = peerAsked && !declined;
+  const consentRequested = Boolean(captions?.consentRequested || askedByPeer);
   const hasCaptions = Boolean(captions||publicCaptions);
   // Speaking rings come from the real audio of each stream, never from guesses.
   const selfSpeaking = useSpeaking(stream, Boolean(stream) && !muted);
@@ -215,6 +220,7 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
   const failureMessage = connectionError === "expired" ? "The call time limit was reached. The call ended." :
     connectionError === "no-answer" ? "No answer. You can call again." :
     connectionError === "no-media" ? "The call was answered, but audio and video didn’t connect. You can try again." :
+    connectionError === "dropped" ? "The call dropped. You can call again." :
     "Couldn’t connect the call. You can try again.";
   const state = mediaError ? "Can’t access the camera or microphone." : connectionError ? failureMessage :
     peerConnected && remotePlaying ? "Call connected." :
@@ -306,7 +312,8 @@ function CallControls({ stop, leaseExpiresAt, captionCapability, publicCaptionRu
 
         {consentRequested && <section ref={consentBox} className="vm-stage-consent" aria-label="Caption consent">
           <div><strong>The other participant asked to turn on captions</strong><p>Captions start after both people agree.</p></div>
-          <div><button type="button" className="ad-btn ad-btn--pri ad-btn--sm" onClick={captions.onAllow}>Allow captions</button><button type="button" className="ad-btn ad-btn--sm" onClick={captions.onDecline}>Not now</button></div>
+          <div><button type="button" className="ad-btn ad-btn--pri ad-btn--sm" disabled={askedByPeer && publicCaptions.busy}
+            onClick={askedByPeer ? () => void publicCaptions.consent(true) : captions.onAllow}>Allow captions</button><button type="button" className="ad-btn ad-btn--sm" onClick={askedByPeer ? () => setDeclined(true) : captions.onDecline}>Not now</button></div>
         </section>}
         {publicCaptions && (publicCaptions.error || publicCaptions.notice || (publicCaptions.scope.optedIn && !publicCaptions.eligible)) &&
           <p className="vm-stage-feedback" role="status">{publicCaptions.error || publicCaptions.notice || "Waiting for the other participant to allow captions."}</p>}
