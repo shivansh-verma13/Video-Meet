@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
-import { RoomBrand } from "./screening/OpenRoom.jsx";
+import { ThemeProvider } from "./design/theme.jsx";
+import { PublicFrame } from "./shell/PublicFrame.jsx";
 import { InlineLoading } from "./screening/LoadingStatus.jsx";
 import { BrowserRouter, HashRouter, MemoryRouter, Link, useLocation } from "react-router-dom";
 import { publicEntryLink } from "./portfolio.js";
@@ -56,24 +57,25 @@ function VideoMeetEntry() {
   if (!appProps && netlifyAuth && independentPaths.has(pathname.replace(/\/+$/, ""))) {
     return <App productMode />;
   }
-  if (!appProps && authUnavailable) return <main className="sr-page">
-    <h1>VideoMeet accounts aren’t ready yet</h1>
-    <p role="status">The account service may be waking up. Retry or open the sample without signing in.</p>
-    <button type="button" onClick={() => { setAuthUnavailable(false); setAttempt(n => n + 1); }}>Retry connection</button>{" "}
-    <Link to="/screening/room">Open sample</Link>
-  </main>;
+  if (!appProps && authUnavailable) return <ThemeProvider><PublicFrame>
+    <section className="ad-glass ad-panel ad-stack">
+      <h1>VideoMeet accounts aren’t ready yet</h1>
+      <p role="status">The account service may be waking up. Retry or open the sample without signing in.</p>
+      <div className="ad-actions">
+        <button type="button" className="ad-btn ad-btn--pri" onClick={() => { setAuthUnavailable(false); setAttempt(n => n + 1); }}>Retry connection</button>
+        <Link className="ad-btn" to="/screening/room">Open sample</Link>
+      </div>
+    </section>
+  </PublicFrame></ThemeProvider>;
   if (!appProps) {
     const openingAccount = /^\/screening\/(?:sign-in|sign-up|my-workspace|live)\/?$/.test(pathname);
-    return <div className="sr-shell or-shell vm-entry-loading">
-      <header className="sr-top"><RoomBrand /></header>
-      <main className="sr-main" id="sr-main">
-        <section className="sr-card">
-          <h1 className="vm-entry-loading-title">{openingAccount ? "VideoMeet accounts" : "VideoMeet"}</h1>
-          <InlineLoading>{openingAccount ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</InlineLoading>
-          {openingAccount && <Link to="/screening/room">Open sample</Link>}
-        </section>
-      </main>
-    </div>;
+    return <ThemeProvider><PublicFrame>
+      <section className="ad-glass ad-panel ad-stack">
+        <h1>{openingAccount ? "VideoMeet accounts" : "VideoMeet"}</h1>
+        <InlineLoading>{openingAccount ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</InlineLoading>
+        {openingAccount && <Link className="ad-btn" to="/screening/room">Open sample</Link>}
+      </section>
+    </PublicFrame></ThemeProvider>;
   }
   return <App {...appProps} />;
 }
