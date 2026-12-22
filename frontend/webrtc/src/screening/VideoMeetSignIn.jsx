@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { base } from "./fixtures.js";
-import { InlineLoading } from "./LoadingStatus.jsx";
+import { InlineLoading, LoadingMark } from "./LoadingStatus.jsx";
 import { previewSignupPassword } from "./videoMeetAuth.js";
 
 export function useVideoMeetSession(client) {
@@ -85,8 +85,8 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
       {accountDeletionEnabled === true && <p>You can delete your VideoMeet account from account settings.</p>}
     </aside>}
     {auth.busy === "session" && <InlineLoading>Checking your VideoMeet session…</InlineLoading>}
-    {auth.busy === "login" && <InlineLoading>Checking your username and password…</InlineLoading>}
-    {auth.busy === "signup" && <InlineLoading>Setting up your VideoMeet account…</InlineLoading>}
+    {auth.busy === "login" && <InlineLoading className="ad-sr">Checking your username and password…</InlineLoading>}
+    {auth.busy === "signup" && <InlineLoading className="ad-sr">Setting up your VideoMeet account…</InlineLoading>}
     {showError && <p className="ad-alert" role="alert">{auth.error.message}</p>}
     {auth.accountDeleted && <p role="status">Your VideoMeet account was deleted. Your Notes account was not changed.</p>}
     {signup && !allowSignup ? <p>Account creation is not available right now. If you already have a VideoMeet account, you can still sign in.</p>
@@ -101,7 +101,7 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
         {signup && <small id={usernameHelp}>3–64 characters. Use letters, numbers, dots, underscores, or hyphens.</small>}
         <label className="ad-label" htmlFor="sr-password">Password</label><input className="ad-field" id="sr-password" name="password" type="password" autoComplete={preview ? "off" : signup ? "new-password" : "current-password"} minLength={signup ? 12 : undefined} maxLength={signup ? 256 : 1024} aria-describedby={passwordHelp} required />
         {signup && <small id={passwordHelp}>12–256 characters.</small>}
-        <button type="submit" className="ad-btn ad-btn--pri ad-btn--lg" disabled={Boolean(auth.busy)}>{auth.busy === "signup" ? "Creating account…" : auth.busy === "login" ? "Signing in…" : title}</button>
+        <button type="submit" className="ad-btn ad-btn--pri ad-btn--lg" disabled={Boolean(auth.busy)}>{(auth.busy === "login" || auth.busy === "signup") && <LoadingMark />}{auth.busy === "signup" ? "Creating account…" : auth.busy === "login" ? "Signing in…" : title}</button>
       </form>}
     <div className="ad-auth-links">
       {(signup || allowSignup) && <p><Link to={base + (signup ? "/sign-in" : "/sign-up")} state={{ fromNotesExport, ...(from && { from }) }}>{signup ? "Sign in to VideoMeet" : "Create a VideoMeet account"}</Link></p>}

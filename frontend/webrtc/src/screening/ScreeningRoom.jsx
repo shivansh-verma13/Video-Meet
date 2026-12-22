@@ -17,7 +17,7 @@ import VideoMeetSignIn, { useVideoMeetSession } from "./VideoMeetSignIn.jsx";
 import { createSampleVideoMeetAuth } from "./videoMeetAuth.js";
 import { validSignalingOrigin } from "../live/live-config";
 import sampleMaya from "./sample-maya.webp";
-import { InlineLoading } from "./LoadingStatus.jsx";
+import { CallSkeleton, InlineLoading, ListSkeleton } from "./LoadingStatus.jsx";
 import { PublicMeetingHistory } from "./PublicMeetingHistory.jsx";
 import LiveRecapScreen from "../shell/LiveRecapScreen.jsx";
 
@@ -236,8 +236,8 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const location = useLocation();
   // Built only where saved meeting history exists, because a draft can only come from kept lines.
   const recapClient = useMemo(() => liveCallConfig?.recapClient ?? null, [liveCallConfig]);
-  const liveRoom = auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> :
-    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall {...liveCallConfig} callLinks={Boolean(liveCallConfig?.createCall)} /></Suspense> :
+  const liveRoom = auth.busy === "session" ? <CallSkeleton>Checking your VideoMeet session…</CallSkeleton> :
+    signedIn ? <Suspense fallback={<CallSkeleton>Opening live call…</CallSkeleton>}><ScreeningLiveCall {...liveCallConfig} callLinks={Boolean(liveCallConfig?.createCall)} /></Suspense> :
       <section className="ad-live-gate ad-glass">
         <h1 tabIndex={-1}>Sign in to join a live call</h1>
         <p className="ad-muted">Use a VideoMeet account. You don’t need a Notes account to call.</p>
@@ -322,7 +322,7 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(true)} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
-        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} savedLists={Boolean(recapClient?.list)} /> : <Navigate to={base + "/sign-in"} replace />} />}
+        {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <ListSkeleton>Checking your VideoMeet session…</ListSkeleton> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} savedLists={Boolean(recapClient?.list)} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : productMode ? <NotesUnavailable /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />

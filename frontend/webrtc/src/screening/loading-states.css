@@ -1,9 +1,83 @@
+/* Hallmark stamp: VideoMeet / Aurora Day / loading states. Tokens only: see ../design/tokens.css */
+
+/* Small ring with a fading tail. Takes its colour and size from the text around it. */
 .vm-loading-mark {
-  display:block; flex:0 0 auto; width:1em; height:1em; border:2px solid currentColor;
-  border-right-color:transparent; border-radius:50%;
-  animation:vm-loading-turn .85s linear infinite;
+  display:inline-block; flex:0 0 auto; width:1.15em; height:1.15em; border-radius:50%;
+  background:conic-gradient(from 90deg, transparent 8%, currentColor);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - .16em), var(--ad-ember) calc(100% - .15em));
+  mask:radial-gradient(farthest-side, transparent calc(100% - .16em), var(--ad-ember) calc(100% - .15em));
+  animation:vm-turn .9s linear infinite;
 }
-@keyframes vm-loading-turn { to { transform:rotate(360deg) } }
+.vm-inline-loading { display:flex; align-items:center; gap:var(--ad-s3); min-height:32px; color:var(--ad-text-2); font-weight:500; }
+.vm-inline-loading .vm-loading-mark { color:var(--ad-accent-text); }
+
+/* Whole-page loader */
+.vm-loader {
+  display:grid; justify-items:center; align-content:center; gap:var(--ad-s3); width:100%;
+  min-height:min(68vh, 36rem); padding:var(--ad-s8) var(--ad-s6); text-align:center;
+}
+.vm-loader .vm-loader-title { margin:0; font-family:var(--ad-font-display); font-weight:400; font-size:clamp(2rem, 5vw, 2.8rem); line-height:1.05; color:var(--ad-text); }
+.vm-loader .vm-loader-status { color:var(--ad-text-2); font-weight:500; }
+.vm-loader .vm-loader-note { min-height:3.2em; max-width:34ch; font-size:.9rem; color:var(--ad-text-3); }
+.vm-loader-track { position:relative; width:min(15rem, 70%); height:4px; margin-top:var(--ad-s2); overflow:hidden; border-radius:var(--ad-r-pill); background:var(--ad-line); }
+.vm-loader-track span { position:absolute; inset:0 auto 0 0; width:42%; border-radius:inherit; background:var(--ad-grad); animation:vm-slide 1.5s var(--ad-ease) infinite; }
+
+.vm-orbit { position:relative; display:grid; place-items:center; width:132px; height:132px; margin-bottom:var(--ad-s4); }
+.vm-orbit > * { grid-area:1 / 1; }
+.vm-orbit i { width:100%; height:100%; border-radius:50%; border:1px solid var(--ad-orb-a); animation:vm-halo 2.4s var(--ad-ease) infinite; }
+.vm-orbit i + i { border-color:var(--ad-orb-b); animation-delay:1.2s; }
+.vm-orbit-ring {
+  width:96px; height:96px; border-radius:50%;
+  background:conic-gradient(transparent 12%, var(--ad-teal), var(--ad-gold), var(--ad-ember));
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), var(--ad-ember) calc(100% - 3px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 4px), var(--ad-ember) calc(100% - 3px));
+  animation:vm-turn 1.3s linear infinite;
+}
+.vm-orbit-core { display:grid; place-items:center; width:68px; height:68px; border-radius:50%; background:var(--ad-glass-3); box-shadow:inset 0 1px 0 var(--ad-hi), var(--ad-glass-shadow); }
+.vm-orbit-core .ad-mark { width:38px; height:38px; }
+
+/* Skeletons */
+.vm-skeleton { display:grid; gap:var(--ad-s4); width:100%; min-width:0; }
+.vm-skeleton-card { display:grid; border:1px solid var(--ad-line); border-radius:var(--ad-r-lg); background:var(--ad-glass); box-shadow:inset 0 1px 0 var(--ad-hi), var(--ad-glass-shadow); overflow:hidden; }
+.vm-skeleton-pad { gap:var(--ad-s3); padding:var(--ad-s6); align-content:start; }
+.vm-skeleton-row { display:flex; align-items:center; gap:var(--ad-s4); padding:var(--ad-s4) var(--ad-s5); }
+.vm-skeleton-row + .vm-skeleton-row { border-top:1px solid var(--ad-line); }
+.vm-skeleton-lines { display:grid; gap:var(--ad-s2); flex:1; min-width:0; }
+.vm-skeleton-split { display:grid; grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr); gap:var(--ad-s6); }
+.vm-bone {
+  display:block; width:100%; height:12px; border-radius:var(--ad-r-pill);
+  background:linear-gradient(100deg, var(--ad-line) 30%, var(--ad-line-2) 50%, var(--ad-line) 70%) 100% 0 / 300% 100%;
+  animation:vm-shimmer 1.6s linear infinite;
+}
+.vm-bone--title { width:55%; height:16px; }
+.vm-bone--head { width:45%; height:28px; }
+.vm-bone--dot { width:40px; height:40px; flex:0 0 auto; }
+.vm-bone--pill { width:92px; height:32px; flex:0 0 auto; }
+.vm-bone--block { height:88px; border-radius:var(--ad-r); }
+.vm-bone--field { height:48px; }
+.vm-bone--button { height:56px; margin-top:var(--ad-s2); }
+
+.vm-skeleton-call { grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr); align-items:start; max-width:1100px; margin:0 auto; }
+.vm-skeleton-stage { display:grid; place-content:center; justify-items:center; gap:var(--ad-s6); aspect-ratio:16 / 11; padding:var(--ad-s6); border-radius:var(--ad-r-lg); background:var(--ad-stage-bg); color:var(--ad-on-stage); box-shadow:var(--ad-shadow); text-align:center; }
+.vm-skeleton-stage p { margin:0; font-weight:500; }
+
+/* Three rings spreading out: "reaching for something" */
+.vm-pulse { position:relative; display:grid; place-items:center; width:96px; height:96px; }
+.vm-pulse i { grid-area:1 / 1; width:100%; height:100%; border-radius:50%; border:2px solid var(--ad-gold); animation:vm-halo 2.1s var(--ad-ease) infinite; }
+.vm-pulse i:nth-child(2) { animation-delay:.7s; }
+.vm-pulse i:nth-child(3) { animation-delay:1.4s; }
+
+@keyframes vm-turn { to { transform:rotate(360deg) } }
+@keyframes vm-halo { from { transform:scale(.55); opacity:1 } to { transform:scale(1.25); opacity:0 } }
+@keyframes vm-slide { from { transform:translateX(-100%) } to { transform:translateX(240%) } }
+@keyframes vm-shimmer { to { background-position:0 0 } }
+
+@media (max-width:720px) {
+  .vm-skeleton-split, .vm-skeleton-call { grid-template-columns:minmax(0, 1fr); }
+  .vm-skeleton-stage { aspect-ratio:1 / 1; }
+}
+/* !important: the app's reduced-motion rule shortens durations, which would make endless loops flicker. */
 @media (prefers-reduced-motion:reduce) {
-  .vm-loading-mark { animation:none }
+  .vm-loading-mark, .vm-orbit i, .vm-orbit-ring, .vm-loader-track span, .vm-bone, .vm-pulse i { animation:none !important; }
+  .vm-pulse i:not(:first-child), .vm-orbit i { display:none; }
 }

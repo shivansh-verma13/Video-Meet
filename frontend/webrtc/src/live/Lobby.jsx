@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { base } from "../screening/fixtures.js";
-import { LoadingMark } from "../screening/LoadingStatus.jsx";
+import "../screening/loading-states.css";
 import { Icon } from "../shell/Icon.jsx";
 import { monitorLevel } from "./audio-level.js";
 import { formatUntil, roomStatusCopy } from "./call-rooms-client.js";
@@ -48,7 +48,7 @@ function Placeholder({ status, error, onStart }) {
     missing: [error === "unsupported" ? "This browser can’t use a camera here" : "No camera or microphone found", error === "unsupported" ? "Open VideoMeet in a current browser over a secure connection." : "Plug one in, or check that it is enabled in your system settings, then try again.", "Try again"],
     busy: ["Couldn’t start the camera or microphone", "Another app may be using it. Close that app, then try again.", "Try again"],
   }[status];
-  if (status === "requesting") return <div className="ad-lobby-state" role="status"><LoadingMark /><strong>Waiting for your browser’s permission…</strong></div>;
+  if (status === "requesting") return <div className="ad-lobby-state" role="status"><span className="vm-pulse" aria-hidden="true"><i /><i /><i /></span><strong>Waiting for your browser’s permission…</strong></div>;
   if (!copy) return null;
   const blocked = status !== "idle";
   return <div className="ad-lobby-state">

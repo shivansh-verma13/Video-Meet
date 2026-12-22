@@ -4,7 +4,7 @@ import "./index.css";
 import App from "./App.jsx";
 import { ThemeProvider } from "./design/theme.jsx";
 import { PublicFrame } from "./shell/PublicFrame.jsx";
-import { InlineLoading } from "./screening/LoadingStatus.jsx";
+import { PageLoader } from "./screening/LoadingStatus.jsx";
 import { BrowserRouter, HashRouter, MemoryRouter, Link, useLocation } from "react-router-dom";
 import { publicEntryLink } from "./portfolio.js";
 import { loadVideoMeetConfig, NETLIFY_ACCOUNT_ORIGIN } from "./product-config.js";
@@ -80,11 +80,11 @@ function VideoMeetEntry() {
   if (!appProps) {
     const openingAccount = /^\/screening\/(?:sign-in|sign-up|my-workspace|live)\/?$/.test(pathname);
     return <ThemeProvider><PublicFrame>
-      <section className="ad-glass ad-panel ad-stack">
-        <h1>{openingAccount ? "VideoMeet accounts" : "VideoMeet"}</h1>
-        <InlineLoading>{openingAccount ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}</InlineLoading>
-        {openingAccount && <Link className="ad-btn" to="/screening/room">Open sample</Link>}
-      </section>
+      <PageLoader heading="h1" title={openingAccount ? "VideoMeet accounts" : "VideoMeet"}
+        slowNote={openingAccount ? "The account service may be waking up. This can take up to a minute." : undefined}
+        actions={openingAccount && <Link className="ad-btn" to="/screening/room">Open sample</Link>}>
+        {openingAccount ? "Connecting to VideoMeet accounts…" : "Opening VideoMeet…"}
+      </PageLoader>
     </PublicFrame></ThemeProvider>;
   }
   return <App {...appProps} />;
