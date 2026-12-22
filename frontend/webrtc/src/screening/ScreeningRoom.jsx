@@ -10,7 +10,8 @@ import LiveFrame from "../live/LiveFrame.jsx";
 import { FollowUps, Home, Meetings } from "../shell/screens.jsx";
 import { base, decisions, defaultRecap, sampleNotePath, source, recordSource, sampleMeeting } from "./fixtures.js";
 import "./screening.css";
-import { OpenRoomLanding, RoomBrand, RoomPlaque } from "./OpenRoom.jsx";
+import { OpenRoomLanding } from "./OpenRoom.jsx";
+import { PublicFrame } from "../shell/PublicFrame.jsx";
 import { startNotesExport } from "../meeting-note/export-handoff.mjs";
 import VideoMeetSignIn, { useVideoMeetSession } from "./VideoMeetSignIn.jsx";
 import { createSampleVideoMeetAuth } from "./videoMeetAuth.js";
@@ -30,10 +31,10 @@ function RecapRoute({ client }) {
 }
 
 function ButtonLink({ to, children, secondary, ...rest }) {
-  return <Link className={"sr-button" + (secondary ? " sr-secondary" : "")} to={to} {...rest}>{children}</Link>;
+  return <Link className={"ad-btn" + (secondary ? "" : " ad-btn--pri")} to={to} {...rest}>{children}</Link>;
 }
-function Header({ eyebrow, title, children }) {
-  return <header className="sr-heading">{eyebrow && <p className="sr-kicker">{eyebrow}</p>}<h1 tabIndex={-1}>{title}</h1>{children}</header>;
+function Header({ title, children }) {
+  return <header className="ad-head"><h1 tabIndex={-1}>{title}</h1>{children}</header>;
 }
 function Stage({ context, camera }) {
   const active = context === "call";
@@ -44,91 +45,94 @@ function Stage({ context, camera }) {
     if (node?.complete) setImageState(node.naturalWidth > 0 ? "ready" : "unavailable");
   }, []);
   const labels = { room: "Sample meeting", call: "Illustrative still · No live video" };
-  return <figure className={"sr-stage sr-stage-" + context} data-sample-image={imageState}>
+  return <figure className="ad-sample-stage" data-sample-image={imageState}>
     <img ref={image} src={sampleMaya} width="1400" height="933" alt="Illustrative sample meeting still; not an actual participant"
       onLoad={() => setImageState("ready")} onError={() => setImageState("unavailable")} />
     {imageState !== "ready" && <div className="vm-sample-image-status">
       {imageState === "loading" ? <InlineLoading>Loading sample image…</InlineLoading> :
         <p role="status" className="vm-sample-image-error">Sample image unavailable. You can still use this demo.</p>}
     </div>}
-    {context === "room" && <span className="sr-stage-top">{sampleMeeting.speaker} is in the sample room</span>}
-    <figcaption className="sr-stage-chip">{labels[context]}</figcaption>
-    {active && <span className="sr-self">You · Camera {camera ? "on (simulated)" : "off"}</span>}
+    {context === "room" && <span className="ad-chip ad-stage-top">{sampleMeeting.speaker} is in the sample room</span>}
+    <figcaption className="ad-chip">{labels[context]}</figcaption>
+    {active && <span className="ad-chip ad-stage-self">You · Camera {camera ? "on (simulated)" : "off"}</span>}
   </figure>;
 }
 function Controls({ mic, camera, setMic, setCamera, active }) {
-  return <div className={active ? "sr-controls sr-toolbar" : "sr-controls"} role="group" aria-label="Meeting controls">
-    <button className="sr-button sr-secondary" type="button" aria-pressed={mic} onClick={() => setMic(!mic)}>Mic {mic ? "on" : "off"}</button>
-    <button className="sr-button sr-secondary" type="button" aria-pressed={camera} onClick={() => setCamera(!camera)}>Camera {camera ? "on" : "off"}</button>
-    {active && <ButtonLink className="sr-button sr-leave" to={base + "/record"}>Leave meeting</ButtonLink>}
+  return <div className="ad-controls" role="group" aria-label="Meeting controls">
+    <button className="ad-btn" type="button" aria-pressed={mic} onClick={() => setMic(!mic)}>Mic {mic ? "on" : "off"}</button>
+    <button className="ad-btn" type="button" aria-pressed={camera} onClick={() => setCamera(!camera)}>Camera {camera ? "on" : "off"}</button>
+    {active && <Link className="ad-btn ad-btn--danger ad-leave" to={base + "/record"}>Leave meeting</Link>}
   </div>;
 }
 // `savedLists`: this deployment lists saved meetings and follow-ups on the app screens, so none are claimed empty here.
 function AccountWorkspace({ username, liveAvailable, historyClient, savedLists }) {
   return <>
-    <Header eyebrow="VideoMeet account" title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
-    <div className="or-workroom">
-      <RoomPlaque label="Your workspace" title="Your meeting room." status={liveAvailable ? "Live access available" : "No room open"} />
-      <section className="or-workroom-details">
-        <h2>Meetings</h2>
-        {!historyClient&&<p>No meetings yet.</p>}
-        {liveAvailable ? <ButtonLink to={base + "/live"}>Join a live call</ButtonLink> : <p>Live calls aren’t enabled in this release.</p>}
+    <Header title="My workspace"><p>Signed in as <strong>{username}</strong>.</p></Header>
+    <section className="ad-glass ad-panel ad-stack">
+      <h2>Your meeting room.</h2>
+      <p className="ad-pill">{liveAvailable ? "Live access available" : "No room open"}</p>
+      <h3>Meetings</h3>
+      {!historyClient&&<p>No meetings yet.</p>}
+      {!liveAvailable && <p>Live calls aren’t enabled in this release.</p>}
+      <div className="ad-actions">
+        {liveAvailable && <ButtonLink to={base + "/live"}>Join a live call</ButtonLink>}
         <ButtonLink to={base + "/workspace"} secondary>Explore the fictional sample</ButtonLink>
-      </section>
-    </div>
-    {historyClient&&<PublicMeetingHistory client={historyClient}/> }
-    <section className="or-followups"><h2>Follow-ups</h2>{savedLists ? <p><Link to={base + "/follow-ups"}>See your follow-ups</Link></p> : <p>No follow-ups yet.</p>}</section>
+      </div>
+    </section>
+    {historyClient&&<div className="ad-history"><PublicMeetingHistory client={historyClient}/></div>}
+    <section className="ad-sec ad-stack"><h2>Follow-ups</h2>{savedLists ? <p><Link to={base + "/follow-ups"}>See your follow-ups</Link></p> : <p>No follow-ups yet.</p>}</section>
   </>;
 }
 
 function Workspace() {
   return <>
-    <Header eyebrow="Sample workspace / Monday, 14 December" title="Today at Lantern Gallery" />
-    <div className="or-workroom">
-      <RoomPlaque label={sampleMeeting.venue + " / Sample"} title={sampleMeeting.title} status="2:00 PM IST · 30 minutes" />
-      <section className="or-workroom-details">
-        <h2>Next on the calendar</h2>
+    <Header title="Today at Lantern Gallery"><p>Sample workspace · Monday, 14 December</p></Header>
+    <div className="ad-split">
+      <section className="ad-glass ad-panel ad-stack">
+        <h2>{sampleMeeting.title}</h2>
+        <p className="ad-muted">{sampleMeeting.venue} · Sample<br />2:00 PM IST · 30 minutes</p>
+        <h3>Next on the calendar</h3>
         <p>{sampleMeeting.speaker} and you. Set up the audio guide before opening night.</p>
         <ButtonLink to={base + "/room"}>Open meeting room</ButtonLink>
       </section>
+      <section className="ad-glass ad-panel ad-stack"><h2>Follow-ups</h2><ul className="ad-plain"><li><div><strong>Share the entrance sign proof</strong><small>{source.meeting}</small></div><small>Due today</small></li><li><div><strong>Confirm the print deadline</strong><small>{sampleMeeting.title}</small></div><small>Awaiting reply</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
     </div>
-    <section className="or-followups"><h2>Follow-ups</h2><ul className="sr-list"><li><div><strong>Share the entrance sign proof</strong><small>{source.meeting}</small></div><small>Due today</small></li><li><div><strong>Confirm the print deadline</strong><small>{sampleMeeting.title}</small></div><small>Awaiting reply</small></li></ul><Link to={base + "/record"}>Review sample recap</Link></section>
   </>;
 }
 function Room({ controls }) {
-  return <><Header eyebrow={"Pre-meeting / " + sampleMeeting.venue} title={sampleMeeting.title}><p>Today, 2:00 PM IST · 30 minutes</p></Header><div className="sr-grid sr-room">
-    <Stage context="room" /><section className="sr-section sr-setup"><h2>Ready to join?</h2><Controls {...controls} /><ButtonLink className="sr-button sr-full" to={base + "/call"}>Join meeting</ButtonLink>
-      <p role="status">Mic {controls.mic ? "on" : "off"} · Camera {controls.camera ? "on" : "off"} (simulated)</p>
-      <details className="sr-brief"><summary>Meeting brief</summary><h3>Decide today</h3><p>{sampleMeeting.brief}</p><h3>From the last call</h3>
-        <blockquote>“{source.text}”</blockquote><details><summary>{source.meeting} · {source.timestamp}</summary><p>{source.speaker} · 12 December. Sample transcript excerpt.</p></details>
+  return <><Header title={sampleMeeting.title}><p>{sampleMeeting.venue} · Today, 2:00 PM IST · 30 minutes</p></Header><div className="ad-split">
+    <Stage context="room" /><section className="ad-glass ad-panel ad-stack"><h2>Ready to join?</h2><Controls {...controls} /><Link className="ad-btn ad-btn--pri ad-btn--lg ad-full" to={base + "/call"}>Join meeting</Link>
+      <p role="status" className="ad-small">Mic {controls.mic ? "on" : "off"} · Camera {controls.camera ? "on" : "off"} (simulated)</p>
+      <details className="sr-brief ad-full"><summary>Meeting brief</summary><div className="ad-stack"><h3>Decide today</h3><p>{sampleMeeting.brief}</p><h3>From the last call</h3>
+        <blockquote>“{source.text}”</blockquote><details><summary>{source.meeting} · {source.timestamp}</summary><p>{source.speaker} · 12 December. Sample transcript excerpt.</p></details></div>
       </details>
     </section></div></>;
 }
 function Call({ controls, consent, setConsent }) {
-  return <><div className="sr-call-title"><Header title={sampleMeeting.title} /><p role="status">Sample connected · Transcript off</p></div><div className="sr-grid sr-call">
+  return <><Header title={sampleMeeting.title}><p role="status">Sample connected · Transcript off</p></Header><div className="ad-split">
     <section><Stage context="call" camera={controls.camera} /><Controls {...controls} active /></section>
-    <aside className="sr-card"><h2>Participants <small>2</small></h2><ul className="sr-list"><li>{sampleMeeting.speaker}<small>Guest</small></li><li>You<small>Host</small></li></ul>
-      <details className="sr-brief sr-consent"><summary>Transcript consent</summary><p>Everyone must agree before transcription starts. Nothing is recorded in this preview.</p>
-        <button type="button" className="sr-button sr-secondary" onClick={() => setConsent(true)} disabled={consent}>Preview consent request</button>
-        {consent && <p role="status">Consent request sent in this preview. Transcript remains off.</p>}
+    <aside className="ad-glass ad-panel ad-stack"><h2>Participants <span className="ad-pill">2</span></h2><ul className="ad-plain"><li>{sampleMeeting.speaker}<small>Guest</small></li><li>You<small>Host</small></li></ul>
+      <details className="ad-full"><summary>Transcript consent</summary><div className="ad-stack"><p>Everyone must agree before transcription starts. Nothing is recorded in this preview.</p>
+        <button type="button" className="ad-btn" onClick={() => setConsent(true)} disabled={consent}>Preview consent request</button>
+        {consent && <p role="status">Consent request sent in this preview. Transcript remains off.</p>}</div>
       </details>
     </aside>
   </div></>;
 }
 function Connection({ approval, saved, connected, setConnected, save }) {
   const displayed = saved || approval;
-  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you."><p>Preview keeping an approved copy of the gallery recap in Notes.</p></Header><div className="sr-grid">
-    <section className="sr-section"><h2>Notes connection</h2><p>Optional. Only needed to save a recap to Notes. You can keep using VideoMeet without connecting Notes.</p>
+  return <><Header title="Take the recap with you."><p>Preview keeping an approved copy of the gallery recap in Notes.</p></Header><div className="ad-split">
+    <section className="ad-glass ad-panel ad-stack"><h2>Notes connection</h2><p>Optional. Only needed to save a recap to Notes. You can keep using VideoMeet without connecting Notes.</p>
       <p role="status">{connected ? "Sample Notes connected. No real account is linked." : "Notes is not connected in this preview."}</p>
-      <div className="sr-actions">
-        <button type="button" className="sr-button" onClick={() => setConnected(!connected)} aria-pressed={connected}>{connected ? "Disconnect sample Notes" : "Connect Notes"}</button>
+      <div className="ad-actions">
+        <button type="button" className="ad-btn ad-btn--pri" onClick={() => setConnected(!connected)} aria-pressed={connected}>{connected ? "Disconnect sample Notes" : "Connect Notes"}</button>
         <ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink>
       </div>
       {!approval && !saved && <p>Approve your recap before saving it to Notes.</p>}
-      {approval && !saved && <button type="button" className="sr-button" disabled={!connected} onClick={save}>Confirm save</button>}
+      {approval && !saved && <button type="button" className="ad-btn ad-btn--pri" disabled={!connected} onClick={save}>Confirm save</button>}
       {saved && <><p role="status">Saved one sample note.</p><ButtonLink to={sampleNotePath}>Open saved sample note</ButtonLink></>}
     </section>
-    <aside className="sr-paper sr-export"><small>VideoMeet → Notes</small><h2>{sampleMeeting.title}</h2>{!displayed && <><ul><li>Approved recap</li><li>Selected follow-ups</li><li>Link to the meeting</li></ul><p>Keep the recap in VideoMeet if you skip this step.</p></>}{displayed && <><p>{displayed.body}</p><h3>Selected follow-ups</h3>{displayed.tasks.length ? <ul>{displayed.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}</aside>
+    <aside className="ad-glass ad-panel ad-stack ad-export"><p className="ad-small">VideoMeet → Notes</p><h2>{sampleMeeting.title}</h2>{!displayed && <><ul><li>Approved recap</li><li>Selected follow-ups</li><li>Link to the meeting</li></ul><p>Keep the recap in VideoMeet if you skip this step.</p></>}{displayed && <><p>{displayed.body}</p><h3>Selected follow-ups</h3>{displayed.tasks.length ? <ul>{displayed.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}</aside>
   </div></>;
 }
 
@@ -190,18 +194,18 @@ function ExportPilot({ approval, userId, client, approvedExport }) {
       }
     }
   };
-  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you."><p>Optional. VideoMeet and Notes have separate sign-ins.</p></Header>
-    <div className="sr-grid"><section className="sr-section"><h2>Notes connection</h2>
+  return <><Header title="Take the recap with you."><p>Optional. VideoMeet and Notes have separate sign-ins.</p></Header>
+    <div className="ad-split"><section className="ad-glass ad-panel ad-stack"><h2>Notes connection</h2>
       {!signedIn && <><p>Sign in to VideoMeet to prepare an export. You can keep using VideoMeet without Notes.</p><ButtonLink to={base + "/sign-in"} state={{ fromNotesExport: true }}>Sign in to VideoMeet</ButtonLink></>}
       {signedIn && !approval && <p>Approve the recap before opening Notes.</p>}
-      {signedIn && approval && <button type="button" className="sr-button" disabled={pending} onClick={openNotes}>Open Notes to review</button>}
+      {signedIn && approval && <button type="button" className="ad-btn ad-btn--pri" disabled={pending} onClick={openNotes}>Open Notes to review</button>}
       <p role="status">{status}</p><ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink>
-    </section><aside className="sr-paper sr-export">{approval && <><h2>Recap to review in Notes</h2><p>{approval.body}</p><h3>Selected follow-ups</h3>{approval.tasks.length ? <ul>{approval.tasks.map(task => <li key={task.id}>{task.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}
+    </section><aside className="ad-glass ad-panel ad-stack ad-export">{approval && <><h2>Recap to review in Notes</h2><p>{approval.body}</p><h3>Selected follow-ups</h3>{approval.tasks.length ? <ul>{approval.tasks.map(task => <li key={task.id}>{task.text}</li>)}</ul> : <p>No follow-ups selected.</p>}</>}
     <h3>Nothing is saved without your approval in Notes</h3><p>If you skip or close the Notes window, your recap stays in VideoMeet.</p></aside></div></>;
 }
 
 function NotesUnavailable() {
-  return <><Header eyebrow={sampleMeeting.title + " / Export recap"} title="Take the recap with you.">
+  return <><Header title="Take the recap with you.">
     <p>Saving to Notes isn’t available in this build. You can keep using VideoMeet without connecting Notes.</p>
   </Header><ButtonLink to={base + "/record"} secondary>Back to recap</ButtonLink></>;
 }
@@ -210,14 +214,14 @@ function PortfolioAccess({ kind, portfolio }) {
   const live = kind === "live";
   const url = live ? portfolio.liveUrl : portfolio.signInUrl;
   return <>
-    <Header eyebrow="VideoMeet / Portfolio" title={live ? "Live call access" : "Create an account or sign in"}>
+    <Header title={live ? "Live call access" : "Create an account or sign in"}>
       <p>{url ? (live ? "Real calling is separate from the sample and may be limited by availability." : "Continue to the separate VideoMeet account site. The sample still works without signing in, and signing in does not enable live calls from this demo.") :
         live ? "Live calls aren’t available from this demo. You can still explore the full sample meeting without signing in." :
         "Public sign-in isn’t available from this demo. You can explore the full sample meeting without an account."}</p>
     </Header>
-    <div className="sr-actions">
+    <div className="ad-actions">
       <ButtonLink to={base + "/room"}>Try a sample meeting</ButtonLink>
-      {url && <a href={url} className="sr-button sr-secondary" rel="noreferrer">{live ? "Open live access" : "Continue to VideoMeet accounts"}</a>}
+      {url && <a href={url} className="ad-btn" rel="noreferrer">{live ? "Open live access" : "Continue to VideoMeet accounts"}</a>}
     </div>
   </>;
 }
@@ -300,22 +304,18 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
       : <SampleFrame>{recap}</SampleFrame>;
   }
   if (isLiveRoom) return <LiveFrame homeLink={authenticated}>{liveRoom}</LiveFrame>;
-  return <div className="sr-shell or-shell" ref={layout}>
-    <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
-    <header className="sr-top">
-      {isLiveRoom ? <Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link> : <RoomBrand />}
-      <nav className="sr-account-links" aria-label="VideoMeet account">
-        {current !== base && !isLiveRoom && (portfolio ? portfolio.liveUrl : liveAvailable) && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}
-        {portfolio?.signInUrl ? <Link to={base + "/sign-in"}>Create account / Sign in</Link> : !portfolio && <>
-          {authenticated && <Link to={base + "/home"}>Home</Link>}
-          {accountWorkspace && authenticated && <Link to={base + "/my-workspace"}>My workspace</Link>}
-          <Link to={base + "/sign-in"}>{authenticated ? "VideoMeet account" : "Sign in"}</Link>
-          {accountWorkspace && !authenticated && signupEnabled === true && <Link className="sr-button sr-secondary" to={base + "/sign-up"}>Create account</Link>}
-        </>}
-      </nav>
-    </header>
-    {isSamplePage && <div className="or-sample-strip"><span>Fictional sample · No live media</span><Link to={base}>Exit sample</Link></div>}
-    <main className="sr-main" id="sr-main" tabIndex={-1}>
+  const nav = <nav className="ad-public-nav" aria-label="VideoMeet account">
+    {current !== base && !isLiveRoom && (portfolio ? portfolio.liveUrl : liveAvailable) && <Link className="ad-btn ad-btn--ghost ad-btn--sm" to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}
+    {portfolio?.signInUrl ? <Link className="ad-btn ad-btn--sm" to={base + "/sign-in"}>Create account / Sign in</Link> : !portfolio && <>
+      {authenticated && <Link className="ad-btn ad-btn--ghost ad-btn--sm" to={base + "/home"}>Home</Link>}
+      {accountWorkspace && authenticated && <Link className="ad-btn ad-btn--ghost ad-btn--sm" to={base + "/my-workspace"}>My workspace</Link>}
+      <Link className="ad-btn ad-btn--ghost ad-btn--sm" to={base + "/sign-in"}>{authenticated ? "VideoMeet account" : "Sign in"}</Link>
+      {accountWorkspace && !authenticated && signupEnabled === true && <Link className="ad-btn ad-btn--sm" to={base + "/sign-up"}>Create account</Link>}
+    </>}
+  </nav>;
+  const strip = isSamplePage && <div className="ad-public-strip"><span>Fictional sample · No live media</span><Link to={base}>Exit sample</Link></div>;
+  const footer = isAccountPage ? "VideoMeet account pilot" : isSamplePage ? "VideoMeet sample · fictional meeting and recap" : portfolio ? "VideoMeet portfolio" : "VideoMeet";
+  return <PublicFrame ref={layout} nav={nav} strip={strip} footer={footer}>
       <Routes>
         <Route index element={<OpenRoomLanding portfolio={portfolio} accountWorkspace={accountWorkspace} authenticated={authenticated} signupEnabled={signupEnabled === true} liveAvailable={liveAvailable} />} />
         <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(false)} />
@@ -326,11 +326,9 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
         <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : productMode ? <NotesUnavailable /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />
-        <Route path="notes/sample" element={saved ? <><Header eyebrow="Saved in sample Notes" title={saved.title} /><article className="sr-paper"><p>{saved.body}</p>{saved.tasks.length > 0 && <ul>{saved.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul>}</article><p><Link to={base + "/notes"}>Back to Notes connection</Link></p></> : <Navigate to={base + "/notes"} replace />} />
+        <Route path="notes/sample" element={saved ? <><Header title={saved.title}><p>Saved in sample Notes</p></Header><article className="ad-glass ad-panel ad-stack"><p>{saved.body}</p>{saved.tasks.length > 0 && <ul>{saved.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul>}</article><p><Link to={base + "/notes"}>Back to Notes connection</Link></p></> : <Navigate to={base + "/notes"} replace />} />
         <Route path="*" element={<Navigate to={base} replace />} />
       </Routes>
-    </main>
-    <footer className="sr-footer">{liveAvailable && current === base + "/live" ? "Live calling · no recording, recap generation, or Notes connection" : isAccountPage ? "VideoMeet account pilot" : isSamplePage ? "VideoMeet sample · fictional meeting and recap" : portfolio ? "VideoMeet portfolio" : "VideoMeet"}</footer>
-  </div>;
+  </PublicFrame>;
 }
 
