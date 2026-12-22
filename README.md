@@ -2,23 +2,30 @@
 
 A workspace for one-to-one video calls with a record you can check: join a call, see captions when both people agree, and approve a recap before you keep it.
 
-**Live site: [videomeeet.netlify.app](https://videomeeet.netlify.app/screening)** · Sample demo, no account required ([GitHub Pages mirror](https://shivansh-verma13.github.io/Video-Meet/))
+**Live site: [videomeeet.netlify.app](https://videomeeet.netlify.app/screening)** · Try the sample without an account, or sign in to make a call ([sample-only copy on GitHub Pages](https://shivansh-verma13.github.io/Video-Meet/))
 
 Backend: [VideoMeetBackend](https://github.com/shivansh-verma13/VideoMeetBackend)
 
-## What the live site is
+## What works where
 
-The public site is a portfolio build. It walks through a fictional sample meeting: camera and mic controls, the recap and saving to Notes are simulated. It makes no real calls, AI requests or account writes. **Create account / Sign in** opens a separate [account site](https://videomeet-portfolio-accounts.onrender.com/screening/sign-in). Live calling is not available in the public release.
+| | Live site | On your computer | GitHub Pages |
+|---|---|---|---|
+| Sample meeting (simulated, no account) | Yes | Yes | Yes |
+| Accounts | Yes | Yes | No |
+| Real one-to-one calls | Yes, as a pilot, by call ID | Yes | No |
+| Captions when both agree, saved history | Yes, as a pilot | Yes | No |
+| Call links | No | Yes | No |
+| Recap drafts and follow-ups | No | Yes | No |
 
-Real calls, call links, captions and recap drafts run on your own computer (see below).
+The sample meeting is fictional: its camera and mic controls, recap and saving to Notes are simulated. Live calling on the public site is a pilot, so it may be limited or switched off by the server.
 
 ## Features
 
-- Home screen with start call, join, and meetings that need you
+- Home screen with start call, join, and your saved meetings
 - Pre-join lobby with camera preview, device pickers and the captions choice
-- One-to-one calls with expiring call links
+- One-to-one calls, with expiring call links in the local version
 - Captions only when both people agree, and either can turn them off
-- Recap drafts that only you see until you approve them
+- Recap drafts that only you see until you approve them (local version)
 - Light, dark and auto themes
 
 ## Run it
@@ -34,7 +41,7 @@ npm run build:vite
 npm run preview:vite
 ```
 
-The full app with real calls, on one computer. Clone the backend next to this repository, then:
+The full app, including call links and recaps, on one computer. Clone the backend next to this repository, then:
 
 ```sh
 cd frontend/webrtc
