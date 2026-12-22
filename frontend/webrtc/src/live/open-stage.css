@@ -345,3 +345,5 @@
   .ad-connect-id .ad-connect-row .ad-btn .ad-icon { display: none; }
   .ad-connect-id .ad-connect-row .ad-field { font-size: .78rem; padding: 0 var(--ad-s2); }
 }
+
+.ad-connect .ad-label { margin-bottom: 0; }

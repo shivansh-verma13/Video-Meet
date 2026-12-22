@@ -81,6 +81,8 @@
 .ad-auth-form { display: grid; gap: var(--ad-s3); }
 .ad-auth-form small { color: var(--ad-text-3); margin-top: calc(-1 * var(--ad-s1)); }
 .ad-auth-form .ad-btn { margin-top: var(--ad-s2); }
+/* A label belongs to the box under it: close below, open above */
+.ad-auth-form .ad-label { margin: var(--ad-s1) 0 calc(var(--ad-s2) - var(--ad-s3)); }
 .ad-auth-section { display: grid; gap: var(--ad-s5); }
 .ad-auth-section header p { margin-top: var(--ad-s3); }
 .ad-note { padding: var(--ad-s3) var(--ad-s4); border-radius: var(--ad-r); background: var(--ad-warn-wash); border: 1px solid var(--ad-warn-line); color: var(--ad-text); font-size: .95rem; }
