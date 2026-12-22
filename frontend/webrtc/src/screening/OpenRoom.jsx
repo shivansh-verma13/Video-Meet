@@ -49,7 +49,7 @@ function SampleRecap() {
 }
 
 export function OpenRoomLanding({ portfolio, accountWorkspace, authenticated, signupEnabled, liveAvailable }) {
-  const accountPath = authenticated ? "/my-workspace" : signupEnabled ? "/sign-up" : "/sign-in";
+  const accountPath = authenticated ? "/home" : signupEnabled ? "/sign-up" : "/sign-in";
   const accountLabel = authenticated ? "Open my workspace" : signupEnabled ? "Create a VideoMeet account" : "Go to sign-in";
   const hasLiveEntry = Boolean(liveAvailable || portfolio?.liveUrl);
   const flow = [

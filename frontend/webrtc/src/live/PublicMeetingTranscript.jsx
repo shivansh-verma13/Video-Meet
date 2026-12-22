@@ -1,17 +1,18 @@
 import React,{useState} from "react";
+import {Icon} from "../shell/Icon.jsx";
 
 function ReviewLine({line,onConfirm}){
   const [text,setText]=useState(line.text);
   return <li><label>Check what you said
-    <input value={text} maxLength={1000} onChange={e=>setText(e.target.value)}/>
+    <input className="ad-field" value={text} maxLength={1000} onChange={e=>setText(e.target.value)}/>
     </label>{" "}
-    <button className="sr-button sr-secondary" type="button" disabled={!text.trim()} onClick={()=>onConfirm(line,text)}>Confirm and share line</button>
+    <button className="ad-btn ad-btn--sm" type="button" disabled={!text.trim()} onClick={()=>onConfirm(line,text)}>Confirm and share line</button>
   </li>;
 }
 export function PublicMeetingTranscript({review,id,close}){
   const [question,setQuestion]=useState("");
   return <aside className="vm-stage-transcript" id={id} aria-label="Transcript">
-    <div className="vm-stage-drawer-heading"><h2>Transcript</h2><button className="sr-button sr-secondary" type="button" onClick={close} aria-label="Close transcript">×</button></div>
+    <div className="vm-stage-drawer-heading"><h2>Transcript</h2><button className="ad-btn ad-btn--ghost ad-btn--sm ad-icon-btn" type="button" onClick={close} aria-label="Close transcript"><Icon name="close"/></button></div>
     {!review.scope.optedIn ? <p>Turn on captions to review and share your own lines. The other participant also needs to agree.</p> :
       !review.eligible ? <p>Shared captions aren’t active. Both people need to agree.</p> :
       <>
@@ -23,18 +24,16 @@ export function PublicMeetingTranscript({review,id,close}){
             ? "Both people approved. The confirmed lines will be kept for one day when you hang up."
             : review.scope.keepApproved ? "Waiting for the other participant to approve these lines."
             : "Keep these confirmed lines for one day? Both participants must approve."}</p>
-          <button type="button" className="sr-button sr-secondary" disabled={review.keeping||review.scope.sharedLines?.length!==review.scope.transcriptRevision}
+          <button type="button" className="ad-btn ad-btn--sm" disabled={review.keeping||review.scope.sharedLines?.length!==review.scope.transcriptRevision}
             onClick={()=>void review.keep(!review.scope.keepApproved)}>
             {review.scope.keepApproved?"Don’t keep these lines":"Keep confirmed lines"}
           </button>
         </section>}
         <form className="vm-transcript-question" onSubmit={e=>{e.preventDefault();void review.ask(question);}}>
           <label>Question about shared lines
-            <input value={question} maxLength={250} onChange={e=>setQuestion(e.target.value)} placeholder="Type a question"/>
+            <input className="ad-field" value={question} maxLength={250} onChange={e=>setQuestion(e.target.value)} placeholder="Type a question"/>
           </label>
-          <button type="submit" className="sr-button sr-secondary" aria-label="Send question" disabled={review.asking||!question.trim()}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
-          </button>
+          <button type="submit" className="ad-btn ad-btn--sm ad-icon-btn" aria-label="Send question" disabled={review.asking||!question.trim()}><Icon name="send"/></button>
         </form>
         <div role="status">
           {review.asking ? "Looking through shared lines…" : review.answer?.status==="no_answer"

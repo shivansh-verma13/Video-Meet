@@ -38,7 +38,9 @@ test("product routes require same-origin VideoMeet signup before camera setup an
   expect(fetchImpl).toHaveBeenCalledWith("/videomeet/config", expect.objectContaining({
     credentials: "same-origin", cache: "no-store", redirect: "error",
   }));
-  render(<MemoryRouter initialEntries={["/"]}><App {...props} /></MemoryRouter>);
+  // Starting a call creates a server-side link; the backend call is stubbed here.
+  const createCall = jest.fn().mockResolvedValue({ callId: "A".repeat(22), expiresAt: Date.now() + 3_600_000 });
+  render(<MemoryRouter initialEntries={["/"]}><App {...props} liveCallConfig={{ ...props.liveCallConfig, createCall }} /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "Start a room" }));
   expect(await screen.findByRole("heading", { name: "Sign in to join a live call" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Start camera and microphone" })).not.toBeInTheDocument();
@@ -47,9 +49,14 @@ test("product routes require same-origin VideoMeet signup before camera setup an
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "example-user" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "fictional-2026" } });
   fireEvent.click(screen.getByRole("button", { name: "Create a VideoMeet account" }));
-  expect(await screen.findByRole("heading", { name: "VideoMeet account" })).toBeVisible();
-  fireEvent.click(screen.getByRole("link", { name: "Join a live call" }));
+  // Signing up from the live gate returns to where the person was headed.
+  expect(await screen.findByRole("button", { name: "Start camera and microphone" }, { timeout: 10000 })).toBeVisible();
+  fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
+  expect(await screen.findByRole("heading", { level: 1, name: /example-user/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Start a call" }));
   expect(await screen.findByRole("button", { name: "Start camera and microphone" })).toBeVisible();
+  expect(createCall).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Call link")).toBeVisible();
   expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual(["/videomeet/config", "/auth/session", "/auth/signup"]);
 });
 
@@ -80,7 +87,9 @@ test("auth-only product keeps real sign-in and never mounts live capture", async
     fireEvent.change(screen.getByLabelText("Username"),{target:{value:"fictional"}});
     fireEvent.change(screen.getByLabelText("Password"),{target:{value:"fictional-demo"}});
     fireEvent.click(screen.getByRole("button",{name:"Sign in to VideoMeet"}));
-    expect(await screen.findByText("fictional")).toBeVisible();
+    expect(await screen.findByRole("heading",{level:1,name:/fictional/})).toBeVisible();
+    fireEvent.click(screen.getByRole("link",{name:"Account"}));
+    expect(await screen.findByRole("heading",{level:1,name:"VideoMeet account"})).toBeVisible();
     expect(screen.getByText(/Notes has its own sign-in/)).toBeVisible();
     expect(screen.queryByText("Delete VideoMeet account")).not.toBeInTheDocument();
     expect(fetchImpl.mock.calls.map(([path])=>path)).toEqual(["/videomeet/config","/auth/session","/auth/login"]);
@@ -97,7 +106,7 @@ test("advertised deletion requires exact password payload, and failure does not 
     .mockResolvedValueOnce(json({},401))
     .mockResolvedValueOnce({ok:true,status:204});
   const props=await loadVideoMeetConfig({origin,fetchImpl});
-  render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App {...props}/></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/screening/account"]}><App {...props}/></MemoryRouter>);
   fireEvent.click(await screen.findByText("Delete VideoMeet account",{exact:true}));
   expect(fetchImpl).toHaveBeenCalledTimes(2);
   const confirmation=screen.getByLabelText("Confirm with your VideoMeet password");
@@ -105,13 +114,19 @@ test("advertised deletion requires exact password payload, and failure does not 
   fireEvent.change(confirmation,{target:{value:"fictional-wrong"}});
   fireEvent.click(submit);
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm account deletion");
-  expect(screen.getByText("fictional")).toBeVisible();
+  expect(screen.getAllByText("fictional").length).toBeGreaterThan(0);
   expect(confirmation).toHaveValue("");
   fireEvent.change(confirmation,{target:{value:"fictional-confirmation"}});
   fireEvent.click(submit);
   expect(await screen.findByText("Your VideoMeet account was deleted. Your Notes account was not changed.")).toBeVisible();
   expect(screen.queryByText("Delete VideoMeet account",{exact:true})).not.toBeInTheDocument();
   expect(fetchImpl).toHaveBeenLastCalledWith("/auth/delete-account",expect.objectContaining({method:"POST",credentials:"include",redirect:"error",body:'{"password":"fictional-confirmation"}'}));
+});
+
+test("portfolio sample Leave meeting and review links still reach the sample recap", () => {
+  render(<MemoryRouter initialEntries={["/screening/call"]}><App portfolio={{}}/></MemoryRouter>);
+  fireEvent.click(screen.getByRole("link",{name:"Leave meeting"}));
+  expect(screen.getByRole("heading",{level:1,name:"The meeting record."})).toBeVisible();
 });
 
 test("static portfolio sign-in never renders a password field, even if passed product flags", () => {
@@ -146,4 +161,37 @@ test("review build alone and exact signed public relay bootstrap jointly gate li
   expect(enabled.liveCallConfig).toMatchObject({signalingUrl:setup.signalingOrigin,
     prepareRelay:expect.any(Function),getSocketTicket:expect.any(Function)});
   expect(fetchImpl.mock.calls.every(([path])=>path==="/videomeet/config")).toBe(true);
+});
+
+const localOrigin = "http://127.0.0.1:5055";
+const localConfig = { mode: "product", callMode: "local-test", signupEnabled: true, callLinksEnabled: true, publicMeetingAI: true,
+  recapDraftsEnabled: true, localMeetingAI: true, localIceServers: [] };
+
+test("local mode wires call links, meeting AI, recaps and ICE only from the fields the server advertises", async () => {
+  const fetchImpl = jest.fn().mockResolvedValue(json(localConfig));
+  const props = await loadVideoMeetConfig({ origin: localOrigin, fetchImpl });
+  expect(props.signupEnabled).toBe(true);
+  expect(props.liveCallConfig).toMatchObject({ signalingUrl: localOrigin, localRelayConfig: { iceServers: [] } });
+  const live = props.liveCallConfig;
+  expect(typeof live.createCall).toBe("function");
+  expect(live.publicCaptionRuntime.createCapture).toEqual(expect.any(Function));
+  expect(live.publicHistoryClient).toMatchObject({ recapDrafts: true, notesOrigin: null });
+  expect(typeof live.recapClient.approve).toBe("function");
+  expect(live.getSocketTicket).toBeUndefined();
+  expect(live.prepareRelay).toBeUndefined();
+  fetchImpl.mockResolvedValueOnce(json({ callId: "A".repeat(22), expiresAt: 1234567890123 }, 201));
+  await expect(live.createCall()).resolves.toEqual({ callId: "A".repeat(22), expiresAt: 1234567890123 });
+  expect(fetchImpl).toHaveBeenLastCalledWith("/videomeet/calls", expect.objectContaining({ method: "POST", credentials: "same-origin" }));
+});
+
+test("local mode offers only the features the server leaves on, and other modes are unchanged", async () => {
+  const off = await loadVideoMeetConfig({ origin: localOrigin, fetchImpl: jest.fn().mockResolvedValue(json({ ...localConfig, publicMeetingAI: false, recapDraftsEnabled: false, localIceServers: undefined })) });
+  expect(off.liveCallConfig.publicCaptionRuntime).toBeUndefined();
+  expect(off.liveCallConfig.publicHistoryClient).toBeUndefined();
+  expect(off.liveCallConfig.localRelayConfig).toBeUndefined();
+  const noRecap = await loadVideoMeetConfig({ origin: localOrigin, fetchImpl: jest.fn().mockResolvedValue(json({ ...localConfig, recapDraftsEnabled: false })) });
+  expect(noRecap.liveCallConfig.recapClient).toBeUndefined();
+  expect(noRecap.liveCallConfig.publicHistoryClient.recapDrafts).toBe(false);
+  const plain = await loadVideoMeetConfig({ origin: localOrigin, fetchImpl: jest.fn().mockResolvedValue(json({ mode: "product", callMode: "local-test" })) });
+  expect(plain.liveCallConfig).toEqual({ signalingUrl: localOrigin });
 });

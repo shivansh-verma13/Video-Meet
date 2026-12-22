@@ -30,7 +30,7 @@ test("walks the six-screen sample without live media or a Notes account", () => 
   expect(button("Save to Notes")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Fictional approved summary." } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Ask Inez to confirm the print deadline" }));
-  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(button("Approve recap"));
   fireEvent.click(link("Save to Notes"));
   expect(heading("Take the recap with you.")).toBeInTheDocument();
   expect(button("Confirm save")).toBeDisabled();
@@ -46,7 +46,7 @@ test("walks the six-screen sample without live media or a Notes account", () => 
 
 test("notes cannot save a draft after changes revoke approval", () => {
   open("/screening/record");
-  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(button("Approve recap"));
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Edited after approval." } });
   expect(button("Save to Notes")).toBeDisabled();
   expect(screen.queryByRole("link", { name: "Save to Notes" })).not.toBeInTheDocument();
@@ -88,12 +88,12 @@ test("Notes connection offers one return path and cannot overwrite a saved recap
   expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
   fireEvent.click(link("Back to recap"));
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Original approved recap." } });
-  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(button("Approve recap"));
   fireEvent.click(link("Save to Notes"));
   fireEvent.click(button("Confirm save"));
   fireEvent.click(link("Back to recap"));
   fireEvent.change(screen.getByLabelText("Decision"), { target: { value: "Different approved recap." } });
-  fireEvent.click(button("Approve recap and tasks"));
+  fireEvent.click(button("Approve recap"));
   fireEvent.click(link("Save to Notes"));
   expect(screen.queryByRole("button", { name: "Confirm save" })).not.toBeInTheDocument();
   fireEvent.click(link("Open saved sample note"));
@@ -103,8 +103,7 @@ test("Notes connection offers one return path and cannot overwrite a saved recap
 
 test("the real account workspace is empty and clearly separate from the sample", () => {
   const session = { authenticated: true, user: { id: "fixture", username: "fictional-tester" } };
-  render(<MemoryRouter initialEntries={["/screening/sign-in"]}><App productMode authClient={{ initialSession: session }} /></MemoryRouter>);
-  fireEvent.click(link("Open my workspace"));
+  render(<MemoryRouter initialEntries={["/screening/my-workspace"]}><App productMode authClient={{ initialSession: session }} /></MemoryRouter>);
   expect(heading("My workspace")).toBeVisible();
   expect(screen.queryByRole("navigation", { name: "Sample screens" })).not.toBeInTheDocument();
   expect(screen.getByText("fictional-tester")).toBeVisible();

@@ -1,5 +1,13 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { useTheme } from "../design/theme.jsx";
+import AppShell from "../shell/AppShell.jsx";
+import { AppLoading, AuthFrame, signedInTarget } from "../shell/AuthFrame.jsx";
+import AccountScreen from "../shell/AccountScreen.jsx";
+import RecapScreen from "../shell/RecapScreen.jsx";
+import SampleFrame from "../shell/SampleFrame.jsx";
+import LiveFrame from "../live/LiveFrame.jsx";
+import { FollowUps, Home, Meetings } from "../shell/screens.jsx";
 import { base, decisions, defaultRecap, sampleNotePath, source, recordSource, sampleMeeting } from "./fixtures.js";
 import "./screening.css";
 import { OpenRoomLanding, RoomBrand, RoomPlaque } from "./OpenRoom.jsx";
@@ -10,21 +18,22 @@ import { validSignalingOrigin } from "../live/live-config";
 import sampleMaya from "./sample-maya.webp";
 import { InlineLoading } from "./LoadingStatus.jsx";
 import { PublicMeetingHistory } from "./PublicMeetingHistory.jsx";
+import LiveRecapScreen from "../shell/LiveRecapScreen.jsx";
 
 const ScreeningLiveCall = lazy(() => import("../live/ScreeningLiveCall"));
+
+// /screening/recap/:roomId?epoch=<id>, opened from "Review draft recap" in meeting history.
+function RecapRoute({ client }) {
+  const { roomId } = useParams();
+  const epoch = new URLSearchParams(useLocation().search).get("epoch") ?? "";
+  return <LiveRecapScreen key={roomId + epoch} client={client} roomId={roomId} epoch={epoch} />;
+}
 
 function ButtonLink({ to, children, secondary, ...rest }) {
   return <Link className={"sr-button" + (secondary ? " sr-secondary" : "")} to={to} {...rest}>{children}</Link>;
 }
 function Header({ eyebrow, title, children }) {
   return <header className="sr-heading">{eyebrow && <p className="sr-kicker">{eyebrow}</p>}<h1 tabIndex={-1}>{title}</h1>{children}</header>;
-}
-function Evidence() {
-  return <aside className="sr-paper sr-evidence" aria-label="Transcript evidence">
-    <h2>{recordSource.timestamp} <small>Transcript excerpt</small></h2>
-    <blockquote>“{recordSource.text}”</blockquote>
-    <p>{sampleMeeting.openItem} Keep it as a follow-up until Inez hears back.</p>
-  </aside>;
 }
 function Stage({ context, camera }) {
   const active = context === "call";
@@ -103,18 +112,6 @@ function Call({ controls, consent, setConsent }) {
         {consent && <p role="status">Consent request sent in this preview. Transcript remains off.</p>}
       </details>
     </aside>
-  </div></>;
-}
-function Record({ draft, edit, approve, approval, selected, toggle, exportUnavailable }) {
-  const { state } = useLocation();
-  return <><Header eyebrow={sampleMeeting.title + " / After the call"} title="The meeting record."><p>Review decisions and approve the follow-ups.</p></Header><div className="sr-grid">
-    <section className="sr-section"><span className="sr-tag">Sample AI draft</span><h2>Decisions and next steps</h2><label htmlFor="sr-recap">Decision</label><textarea id="sr-recap" rows={3} value={draft} onChange={e => edit(e.target.value)} />
-      <details className="sr-brief" open={state?.showSampleSource === true || undefined}><summary>View supporting transcript · {recordSource.timestamp}</summary><p>{recordSource.speaker}: “{recordSource.text}”</p></details>
-      <fieldset><legend>Follow-up tasks</legend>{decisions.map(x => <label key={x.id} className="sr-check"><input type="checkbox" checked={selected.includes(x.id)} onChange={() => toggle(x.id)} />{x.text}</label>)}</fieldset>
-      <div className="sr-actions"><button type="button" className="sr-button" onClick={approve} disabled={!draft.trim() || Boolean(approval)}>{approval ? "Recap approved" : "Approve recap and tasks"}</button>
-      {exportUnavailable ? <button type="button" className="sr-button" disabled>Notes export unavailable</button> : approval ? <ButtonLink to={base + "/notes"} secondary>Save to Notes</ButtonLink> : <button type="button" className="sr-button" disabled>Save to Notes</button>}</div>
-      <p role="status">{approval ? "Approved. Editing the draft or tasks will require approval again." : "Approve the recap and tasks before saving."}</p>
-    </section><Evidence />
   </div></>;
 }
 function Connection({ approval, saved, connected, setConnected, save }) {
@@ -231,15 +228,21 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const accountWorkspace = productMode && !client.preview && !portfolio;
   const liveAvailable = !client.preview && validSignalingOrigin(liveCallConfig?.signalingUrl);
   const signedIn = liveAvailable && Boolean(auth.session?.authenticated);
-  const liveRoom = auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> :
-    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall {...liveCallConfig} /></Suspense> :
-      <><Header eyebrow="VideoMeet / Live call" title="Sign in to join a live call">
-        <p>Use a VideoMeet account. You don’t need a Notes account to call.</p>
-      </Header><div className="sr-actions"><ButtonLink to={base + "/sign-in"}>Sign in to VideoMeet</ButtonLink>
-        <ButtonLink to={base + "/room"} secondary>Try a sample meeting</ButtonLink></div></>;
   const location = useLocation();
+  // Built only where saved meeting history exists, because a draft can only come from kept lines.
+  const recapClient = useMemo(() => liveCallConfig?.recapClient ?? null, [liveCallConfig]);
+  const liveRoom = auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> :
+    signedIn ? <Suspense fallback={<InlineLoading>Opening live call…</InlineLoading>}><ScreeningLiveCall {...liveCallConfig} callLinks={Boolean(liveCallConfig?.createCall)} /></Suspense> :
+      <section className="ad-live-gate ad-glass">
+        <h1 tabIndex={-1}>Sign in to join a live call</h1>
+        <p className="ad-muted">Use a VideoMeet account. You don’t need a Notes account to call.</p>
+        <div className="ad-live-gate-actions"><Link className="ad-btn ad-btn--pri" to={base + "/sign-in"} state={{ from: base + "/live" + location.search }}>Sign in to VideoMeet</Link>
+          <Link className="ad-btn" to={base + "/room"}>Try a sample meeting</Link></div>
+      </section>;
   const layout = useRef(null);
   const approvedExport = useRef(null);
+  const signingOut = useRef(false);
+  const { resolved: theme } = useTheme();
   const [mic, setMic] = useState(false);
   const [camera, setCamera] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -264,13 +267,46 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
   const isLiveRoom = liveAvailable && current === base + "/live";
   const isSamplePage = ["/workspace", "/room", "/call", "/record", "/notes", "/notes/sample"].some(route => current === base + route);
   const authenticated = Boolean(auth.session?.authenticated);
-  return <div className={isLiveRoom ? "sr-shell sr-shell--live" : "sr-shell or-shell"} ref={layout}>
+  useEffect(() => { if (authenticated) signingOut.current = false; }, [authenticated]);
+  const appScreen = !portfolio && (["/home", "/meetings", "/follow-ups", "/account"].some(route => current === base + route) || (recapClient && current.startsWith(base + "/recap/")));
+  const isAuthPage = !portfolio && (current === base + "/sign-in" || current === base + "/sign-up");
+  // Signed-in people go on to where they were headed (or Home). The sign-in form never shows an account view.
+  const signInPage = signup => authenticated
+    ? <Navigate to={signedInTarget(location.state)} replace />
+    : <VideoMeetSignIn key={signup ? "sign-up" : "sign-in"} auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} fromNotesExport={location.state?.fromNotesExport === true} signup={signup} />;
+  if (isAuthPage) return <AuthFrame><Routes><Route path="sign-in" element={signInPage(false)} /><Route path="sign-up" element={signInPage(true)} /></Routes></AuthFrame>;
+  if (appScreen) {
+    if (!authenticated) {
+      if (auth.busy === "session") return <AppLoading theme={theme} />;
+      return signingOut.current ? <Navigate to={base} replace /> : <Navigate to={base + "/sign-in"} state={{ from: location.pathname + location.search }} replace />;
+    }
+    const logoutError = auth.error?.kind === "logout" ? auth.error.message : null;
+    return <AppShell username={auth.session.user.username} preview={Boolean(client.preview)} busy={Boolean(auth.busy)} error={logoutError} onSignOut={() => { signingOut.current = true; auth.logout(); }}>
+      <Routes>
+        <Route path="home" element={<Home username={auth.session.user.username} preview={Boolean(client.preview)} liveAvailable={liveAvailable} createCall={liveCallConfig?.createCall} />} />
+        <Route path="meetings" element={<Meetings preview={Boolean(client.preview)} historyClient={liveCallConfig?.publicHistoryClient} />} />
+        {recapClient && <Route path="recap/:roomId" element={<RecapRoute client={recapClient} />} />}
+        <Route path="follow-ups" element={<FollowUps preview={Boolean(client.preview)} />} />
+        <Route path="account" element={<AccountScreen auth={{ ...auth, logout: () => { signingOut.current = true; auth.logout(); } }} preview={Boolean(client.preview)} accountDeletionEnabled={accountDeletionEnabled} />} />
+      </Routes>
+    </AppShell>;
+  }
+  if (current === base + "/record") {
+    if (auth.busy === "session") return <AppLoading theme={theme} />;
+    const recap = <RecapScreen draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />;
+    return authenticated && !portfolio
+      ? <AppShell username={auth.session.user.username} preview={Boolean(client.preview)} busy={Boolean(auth.busy)} error={null} onSignOut={() => { signingOut.current = true; auth.logout(); }}>{recap}</AppShell>
+      : <SampleFrame>{recap}</SampleFrame>;
+  }
+  if (isLiveRoom) return <LiveFrame homeLink={authenticated}>{liveRoom}</LiveFrame>;
+  return <div className="sr-shell or-shell" ref={layout}>
     <a className="sr-skip" href="#sr-main" onClick={e => { e.preventDefault(); layout.current?.querySelector("main")?.focus(); }}>Skip to content</a>
     <header className="sr-top">
       {isLiveRoom ? <Link className="sr-brand" to={base}><i aria-hidden="true" />VideoMeet</Link> : <RoomBrand />}
       <nav className="sr-account-links" aria-label="VideoMeet account">
         {current !== base && !isLiveRoom && (portfolio ? portfolio.liveUrl : liveAvailable) && <Link to={base + "/live"}>{portfolio ? "Live call access" : "Join a live call"}</Link>}
         {portfolio?.signInUrl ? <Link to={base + "/sign-in"}>Create account / Sign in</Link> : !portfolio && <>
+          {authenticated && <Link to={base + "/home"}>Home</Link>}
           {accountWorkspace && authenticated && <Link to={base + "/my-workspace"}>My workspace</Link>}
           <Link to={base + "/sign-in"}>{authenticated ? "VideoMeet account" : "Sign in"}</Link>
           {accountWorkspace && !authenticated && signupEnabled === true && <Link className="sr-button sr-secondary" to={base + "/sign-up"}>Create account</Link>}
@@ -281,14 +317,13 @@ export default function ScreeningRoom({ productMode, authClient, exportClient, l
     <main className="sr-main" id="sr-main" tabIndex={-1}>
       <Routes>
         <Route index element={<OpenRoomLanding portfolio={portfolio} accountWorkspace={accountWorkspace} authenticated={authenticated} signupEnabled={signupEnabled === true} liveAvailable={liveAvailable} />} />
-        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-in" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} />} />
-        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : <VideoMeetSignIn key="sign-up" auth={auth} preview={Boolean(client.preview)} signupEnabled={signupEnabled} accountDeletionEnabled={accountDeletionEnabled} workspaceAvailable={accountWorkspace} fromNotesExport={location.state?.fromNotesExport === true} signup />} />
+        <Route path="sign-in" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(false)} />
+        <Route path="sign-up" element={portfolio ? <PortfolioAccess kind="sign-in" portfolio={portfolio} /> : signInPage(true)} />
         {portfolio ? <Route path="live" element={<PortfolioAccess kind="live" portfolio={portfolio} />} /> : liveAvailable && <Route path="live" element={liveRoom} />}
         <Route path="workspace" element={<Workspace />} />
         {accountWorkspace && <Route path="my-workspace" element={auth.busy === "session" ? <InlineLoading>Checking your VideoMeet session…</InlineLoading> : auth.session?.authenticated ? <AccountWorkspace username={auth.session.user.username} liveAvailable={liveAvailable} historyClient={liveCallConfig?.publicHistoryClient} /> : <Navigate to={base + "/sign-in"} replace />} />}
         <Route path="room" element={<Room controls={controls} />} />
         <Route path="call" element={<Call controls={controls} consent={consent} setConsent={setConsent} />} />
-        <Route path="record" element={<Record draft={draft} edit={edit} approve={approve} approval={approval} selected={selected} toggle={toggle} exportUnavailable={productMode && !exportClient} />} />
         <Route path="notes" element={exportClient ? <ExportPilot approval={approval} userId={!client.preview && auth.session?.authenticated ? auth.session.user.id : null} client={exportClient} approvedExport={approvedExport} /> : productMode ? <NotesUnavailable /> : <Connection approval={approval} saved={saved} connected={connected} setConnected={setConnected} save={save} />} />
         <Route path="notes/sample" element={saved ? <><Header eyebrow="Saved in sample Notes" title={saved.title} /><article className="sr-paper"><p>{saved.body}</p>{saved.tasks.length > 0 && <ul>{saved.tasks.map(x => <li key={x.id}>{x.text}</li>)}</ul>}</article><p><Link to={base + "/notes"}>Back to Notes connection</Link></p></> : <Navigate to={base + "/notes"} replace />} />
         <Route path="*" element={<Navigate to={base} replace />} />

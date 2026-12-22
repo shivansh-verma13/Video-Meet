@@ -28,3 +28,12 @@ test("older retained meetings can be selected and withdrawn",async()=>{
   await waitFor(()=>expect(client.revoke).toHaveBeenCalledWith(expect.objectContaining({roomId:"old"}),expect.any(AbortSignal)));
   await waitFor(()=>expect(screen.queryByText("Old line")).not.toBeInTheDocument());
 });
+
+test("a saved recap links to its private draft, and a fresh hang-up retries until the saved lines appear",async()=>{
+  const {MemoryRouter}=require("react-router-dom");
+  const history=jest.fn().mockResolvedValueOnce({recaps:[]}).mockResolvedValue({recaps:[{roomId:"room-9",epoch:"epoch-9",lines:[{segmentId:"a",text:"Kept line"}]}]});
+  render(<MemoryRouter><PublicMeetingHistory client={{history,recapDrafts:true}} waitForSaved/></MemoryRouter>);
+  expect(await screen.findByText("Kept line",{},{timeout:4000})).toBeVisible();
+  expect(history).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("link",{name:"Review draft recap"})).toHaveAttribute("href","/screening/recap/room-9?epoch=epoch-9");
+});

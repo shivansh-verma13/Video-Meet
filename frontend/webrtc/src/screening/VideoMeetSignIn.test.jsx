@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import VideoMeetSignIn, { useVideoMeetSession } from "./VideoMeetSignIn";
+import AccountScreen from "../shell/AccountScreen";
 import { createSampleVideoMeetAuth, createVideoMeetAuth } from "./videoMeetAuth";
 
 function Harness({ client }) {
   const auth = useVideoMeetSession(client);
-  return <MemoryRouter><VideoMeetSignIn auth={auth} preview={Boolean(client.preview)} /></MemoryRouter>;
+  // The real route redirects signed-in people away from the form; account actions live on the Account screen.
+  return <MemoryRouter>{auth.session?.authenticated
+    ? <AccountScreen auth={auth} preview={Boolean(client.preview)} />
+    : <VideoMeetSignIn auth={auth} preview={Boolean(client.preview)} />}</MemoryRouter>;
 }
 
 test("sample meeting is available signed out and Notes is optional after independent sign-in", async () => {
@@ -61,15 +65,26 @@ test("the real Screening Room route signs up, signs out, then signs in to the ne
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "sample-northline" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "demo-only-2026" } });
   fireEvent.click(screen.getByRole("button", { name: "Create a VideoMeet account" }));
-  expect(await screen.findByText("sample-northline")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open sample meeting" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sign out of VideoMeet" }));
-  fireEvent.click(await screen.findByRole("link", { name: "Sign in to VideoMeet" }));
+  // A successful sign-up lands on Home inside the app shell.
+  expect(await screen.findByRole("heading", { level: 1, name: /sample-northline/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Try the sample meeting" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Sign in" }));
   fireEvent.change(screen.getByLabelText("Username"), { target: { value: "SAMPLE-NORTHLINE" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "demo-only-2026" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in to VideoMeet" }));
-  expect(await screen.findByText("sample-northline")).toBeTruthy();
-  expect(screen.getByText(/Connecting Notes is optional/)).toBeTruthy();
+  expect(await screen.findByRole("heading", { level: 1, name: /sample-northline/ })).toBeTruthy();
+});
+
+test("a protected route sends signed-out visitors to sign-in and returns them after signing in", async () => {
+  const App = (await import("../App")).default;
+  render(<MemoryRouter initialEntries={["/screening/meetings"]}><App sampleOnly /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Sign in to VideoMeet" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Username"), { target: { value: "sample-guest" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "demo-only" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to VideoMeet" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Meetings" })).toBeTruthy();
+  expect(screen.getAllByText(/Sample data/).length).toBeGreaterThan(0);
 });
 
 test("signup adapter handles a session response and gives neutral duplicate feedback", async () => {

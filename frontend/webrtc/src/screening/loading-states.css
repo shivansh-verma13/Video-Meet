@@ -29,17 +29,4 @@
 .sr-stage[data-sample-image="loading"],.sr-stage[data-sample-image="unavailable"] { background:#202d54; }
 .sr-stage[data-sample-image="unavailable"] img { visibility:hidden; }
 
-.vm-live-stage { isolation:isolate; position:relative; }
-.vm-live-stage .vm-live-canvas--connecting { background:#172746; }
-.sr-shell .vm-live-connecting {
-  position:absolute; z-index:2; inset:0; display:grid; place-content:center; justify-items:center;
-  gap:.65rem; pointer-events:none; padding:.65rem clamp(.6rem,4vw,3rem) clamp(2.5rem,9vw,6rem);
-  margin:0; color:#eef3ff; text-align:center; text-wrap:balance;
-}
-.vm-live-connecting .vm-loading-mark { color:#9ab8ff; font-size:clamp(1.2rem,3.5vw,2.2rem); }
-.vm-live-connecting strong { font-size:clamp(.9rem,2.05vw,1.35rem); line-height:1.25; font-weight:750; }
-.sr-shell .vm-live-connecting small { color:#c1cff1; font-size:clamp(.7rem,1.2vw,.87rem); }
-.vm-live-stage .sr-live-status:not(.vm-live-connecting) { margin:.55rem 0; }
-@media (max-width:620px) {
-  .sr-shell .vm-live-connecting { gap:.45rem; padding-bottom:clamp(3rem,14vw,5rem); }
-}
+/* The live call overlay styles live in src/live/open-stage.css (Aurora Day tokens). */

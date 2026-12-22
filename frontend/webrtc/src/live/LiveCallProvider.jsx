@@ -1,4 +1,6 @@
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { roomCallFields } from "./call-rooms-client.js";
+import { useRoomPresence } from "./useRoomPresence.js";
 import PropTypes from "prop-types";
 import { io } from "socket.io-client";
 // The browser build includes the stream shims needed during peer shutdown.
@@ -8,7 +10,14 @@ export const LiveCallContext = createContext(null);
 const MEDIA_TIMEOUT_MS = 25000;
 const ANSWER_TIMEOUT_MS = 60000;
 
-export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, relayConfig, leaseExpiresAt }) => {
+// A chosen device is a preference (ideal), so an unplugged device falls back to the default instead of failing the call.
+const constraintFor = (deviceId) => deviceId ? { deviceId: { ideal: deviceId } } : true;
+
+export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, relayConfig, leaseExpiresAt, devices, room = "" }) => {
+  // `room` is a server-created call link ID. Without it the provider behaves exactly as before (socket-ID calls).
+  const presence = useRoomPresence(room);
+  const { join: joinRoom, listen: listenRoom } = presence;
+  const roomMode = Boolean(room);
   const [stream, setStream] = useState(null);
   const [me, setMe] = useState("");
   const [call, setCall] = useState({});
@@ -27,12 +36,19 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   const [deviceError, setDeviceError] = useState("");
   const [remoteCameraOff,setRemoteCameraOff]=useState(false);
 
+  // Read through a ref so a changed choice can never restart the signalling connection.
+  const devicesRef = useRef(devices);
+  devicesRef.current = devices;
   const socketRef = useRef(null);
   const current = useRef(null);
   const localMedia = useRef(null);
   const switching = useRef(new Set());
   const blankVideoCleanup = useRef(null);
   const cameraOffRef=useRef(false);
+  // A hang-up the server has not yet confirmed with `callended`. Disconnecting before then can overtake it, and
+  // then the kept lines are never saved (FRONTEND-CONTRACT.md), so leaving waits on `settled()`.
+  const hangup = useRef(null);
+  const settled = useCallback(() => hangup.current?.promise ?? null, []);
 
   const announceCameraState=peer=>{
     if(peer?.connected){
@@ -49,6 +65,14 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       // volatile delivery, which can be dropped while transport is busy.
       if (socketRef.current?.connected) {
         socketRef.current.emit("endcall", { callId: active.callId, ...(disposition ? {disposition} : {}) });
+        if (disposition === "hangup") {
+          hangup.current?.done();
+          let resolve;
+          const record = { callId: active.callId, promise: new Promise(r => { resolve = r; }) };
+          record.done = () => { clearTimeout(record.timer); if (hangup.current === record) hangup.current = null; resolve(); };
+          record.timer = setTimeout(record.done, 4000);
+          hangup.current = record;
+        }
       }
     }
     clearTimeout(active?.timeout);
@@ -74,10 +98,10 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
   }, [finish]);
 
   const applyCallDeadline = useCallback((active, serverDeadline) => {
-    if (!getSocketTicket || !Number.isSafeInteger(leaseExpiresAt) ||
-        !Number.isSafeInteger(serverDeadline) || serverDeadline <= 0 ||
-        current.current !== active) return;
-    const expiresAt = Math.min(active.expiresAt ?? Infinity, leaseExpiresAt, serverDeadline);
+    const lease = Number.isSafeInteger(leaseExpiresAt) ? leaseExpiresAt : Infinity;
+    if (!(getSocketTicket && Number.isSafeInteger(leaseExpiresAt)) && !roomMode) return;
+    if (!Number.isSafeInteger(serverDeadline) || serverDeadline <= 0 || current.current !== active) return;
+    const expiresAt = Math.min(active.expiresAt ?? Infinity, lease, serverDeadline);
     if (expiresAt === active.expiresAt) return;
     clearTimeout(active.deadlineTimer);
     active.expiresAt = expiresAt;
@@ -85,7 +109,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     active.deadlineTimer = setTimeout(() => {
       if (current.current === active) finish(false, "expired");
     }, Math.max(0, expiresAt - Date.now()));
-  }, [finish, getSocketTicket, leaseExpiresAt]);
+  }, [finish, getSocketTicket, leaseExpiresAt, roomMode]);
 
   useEffect(() => {
     let disposed = false;
@@ -96,7 +120,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     const capture=()=>{
       const getMedia=navigator.mediaDevices?.getUserMedia;
       if (!getMedia) setMediaError(true);
-      getMedia?.call(navigator.mediaDevices,{video:true,audio:true})
+      getMedia?.call(navigator.mediaDevices,{video:constraintFor(devicesRef.current?.videoId),audio:constraintFor(devicesRef.current?.audioId)})
         .then(media=>{
           if (disposed || (getSocketTicket && !socket?.connected)) media.getTracks().forEach(track=>track.stop());
           else {localStream=media;localMedia.current=media;setStream(media);}
@@ -116,12 +140,14 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       socketRef.current = socket;
       socket.on("connect", () => {
         setMe(socket.id);
+        if (roomMode) joinRoom(socket);
         if (getSocketTicket) {socket.auth={};capture();}
       });
       socket.on("connect_error", () => {
         if(getSocketTicket) {socket.auth={};finish(false,"setup");}
       });
       socket.on("disconnect", () => {
+        hangup.current?.done();
         setMe("");
         if (getSocketTicket) {
           localMedia.current=null;
@@ -159,8 +185,10 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         }
       });
       socket.on("callended", ({ callId, reason }) => {
-        if (current.current?.callId === callId) finish(false, getSocketTicket && (reason === "expired" || current.current.expiresAt <= Date.now()) ? "expired" : null);
+        if (hangup.current?.callId === callId) hangup.current.done();
+        if (current.current?.callId === callId) finish(false, (getSocketTicket || roomMode) && (reason === "expired" || current.current.expiresAt <= Date.now()) ? "expired" : null);
       });
+      if (roomMode) listenRoom(socket);
       socket.connect();
       if (!getSocketTicket) capture();
     };
@@ -171,11 +199,24 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     }).catch(()=>{if (!disposed) finish(false,"setup");}).finally(()=>clearTimeout(ticketTimer));
 
     return () => {
+      // Leaving the page during a connected call ("Back to Home", browser Back) is a deliberate hang-up too.
+      if ((getSocketTicket || roomMode) && current.current?.transportConnected) finish(true, null, "hangup");
       disposed = true;
       clearTimeout(ticketTimer);
       controller.abort();
       socket?.removeAllListeners();
-      if(socket){socket.auth={};socket.disconnect();}
+      if (socket) {
+        const close = () => { socket.auth = {}; socket.disconnect(); };
+        const unconfirmed = hangup.current;
+        if (unconfirmed && socket.connected) {
+          // Camera, microphone and peer are released below right away; only signalling waits for `callended`.
+          socket.on("callended", ({ callId }) => { if (callId === unconfirmed.callId) unconfirmed.done(); });
+          void unconfirmed.promise.then(close);
+        } else {
+          unconfirmed?.done();
+          close();
+        }
+      }
       socketRef.current = null;
       const active = current.current;
       current.current = null;
@@ -187,7 +228,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       blankVideoCleanup.current=null;
       localStream?.getTracks().forEach((track) => track.stop());
     };
-  }, [finish, signalingUrl, startTimeout, getSocketTicket, applyCallDeadline]);
+  }, [finish, signalingUrl, startTimeout, getSocketTicket, applyCallDeadline, roomMode, joinRoom, listenRoom]);
 
   async function toggleDevice(kind) {
     const media=localMedia.current;
@@ -202,7 +243,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
     let replacementCleanup;
     try {
       if(turningOn){
-        const acquired=await navigator.mediaDevices.getUserMedia({audio:kind==="audio",video:kind==="video"});
+        const acquired=await navigator.mediaDevices.getUserMedia({audio:kind==="audio"&&constraintFor(devicesRef.current?.audioId),video:kind==="video"&&constraintFor(devicesRef.current?.videoId)});
         nextTrack=(kind==="audio"?acquired.getAudioTracks():acquired.getVideoTracks())[0];
         acquired.getTracks().filter(track=>track!==nextTrack).forEach(track=>track.stop());
         if(!nextTrack)throw Error("No device track");
@@ -316,7 +357,7 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
 
   const callUser = (id) => {
     const socket = socketRef.current;
-    if (!id || id === socket?.id || !socket?.connected || current.current || !stream || switching.current.size) return;
+    if ((!roomMode && (!id || id === socket?.id)) || !socket?.connected || current.current || !stream || switching.current.size) return;
     const active = { callId: window.crypto.randomUUID() };
     current.current = active;
     setConnectionError(null);
@@ -327,10 +368,10 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       peer.on("signal", (signalData) => {
         if (current.current !== active || !socket.connected) return;
         socket.timeout(5000).emit("calluser", {
-          callId: active.callId, userToCall: id, signalData, name,
+          callId: active.callId, ...(roomMode ? roomCallFields(room) : { userToCall: id }), signalData, name,
         }, (err, result) => {
           if (current.current !== active) return;
-          if (err || !result?.ok) finish(true, getSocketTicket && result?.reason === "expired" ? "expired" : "setup");
+          if (err || !result?.ok) finish(true, (getSocketTicket || roomMode) && result?.reason === "expired" ? "expired" : "setup");
           else applyCallDeadline(active, result.expiresAt);
         });
       });
@@ -338,13 +379,26 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
       finish(true, "setup");
     }
   };
+  // In a call link the guest dials as soon as the server says the host is present and media is ready.
+  // One automatic attempt per arrival: a failed call is retried by the person, not in a loop.
+  const dialRef = useRef(callUser);
+  dialRef.current = callUser;
+  const autoDialed = useRef(false);
+  const { status: roomStatus, role: roomRole, peerPresent } = presence.room;
+  useEffect(() => {
+    if (!roomMode) return;
+    if (!peerPresent) { autoDialed.current = false; return; }
+    if (roomRole !== "guest" || autoDialed.current || !stream || !me || current.current) return;
+    autoDialed.current = true;
+    dialRef.current();
+  }, [roomMode, roomStatus, roomRole, peerPresent, stream, me]);
   const markRemoteVideoPlaying = (media) => {
     const active = current.current;
     if (!media || active?.remoteMedia !== media) return;
     active.remoteVideoPlaying = true;
     if (active.transportConnected) clearTimeout(active.timeout);
   };
-  const leaveCall = () => finish(true,null,getSocketTicket && current.current?.transportConnected ? "hangup" : null);
+  const leaveCall = () => finish(true,null,(getSocketTicket || roomMode) && current.current?.transportConnected ? "hangup" : null);
 
   return (
     <LiveCallContext.Provider
@@ -370,7 +424,10 @@ export const LiveCallProvider = ({ children, signalingUrl, getSocketTicket, rela
         callEnded,
         me,
         callUser,
+        room: presence.room,
+        roomId: room,
         leaveCall,
+        settled,
         answerCall,
       }}
     >
