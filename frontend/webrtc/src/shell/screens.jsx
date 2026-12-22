@@ -5,6 +5,8 @@ import { PublicMeetingHistory } from "../screening/PublicMeetingHistory.jsx";
 import MeetingRow, { EmptyState, RowList } from "./MeetingRow.jsx";
 import { Icon } from "./Icon.jsx";
 import { meetingsFor } from "./sample-data.js";
+import { useSavedMeetings } from "./useSavedMeetings.js";
+import { InlineLoading } from "../screening/LoadingStatus.jsx";
 import { createCallMessage, parseCallId } from "../live/call-rooms-client.js";
 
 function greeting(date) {
@@ -13,6 +15,35 @@ function greeting(date) {
 }
 const rows = items => items.map(item => <MeetingRow key={item.id} {...item} />);
 const SampleNote = () => <p className="ad-small ad-sample">Sample data. These meetings and follow-ups are fictional.</p>;
+
+const callTime = ms => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const recapPath = meeting => base + "/recap/" + encodeURIComponent(meeting.roomId) + "?epoch=" + encodeURIComponent(meeting.epoch);
+
+// Sample accounts keep the fictional lists. Real accounts show only what the server saved for them.
+function listsFor(preview, saved) {
+  if (preview || saved.status === "off") return { ...meetingsFor(preview), real: false };
+  return {
+    real: true, sample: false,
+    meetings: saved.meetings.map(m => ({
+      id: m.roomId, title: "Call on " + callTime(m.callAt), meta: m.lineCount + (m.lineCount === 1 ? " kept line" : " kept lines"),
+      state: m.state === "approved" ? "approved" : "needs-approval",
+      tone: m.state === "approved" ? "ok" : "warn", status: m.state === "approved" ? "Approved" : "Needs approval",
+      action: { to: recapPath(m), label: m.state === "approved" ? "Open recap" : "Review recap" },
+    })),
+    followUps: saved.meetings.flatMap(m => m.followUps.map(item => ({
+      id: m.roomId + ":" + item.id, title: item.text, meta: "From your call on " + callTime(m.callAt),
+      action: { to: recapPath(m), label: "Open recap" },
+    }))),
+  };
+}
+const SavedNote = () => <p className="ad-small ad-sample">Only calls where you both kept lines are listed, up to the six most recent. This local version removes them after 24 hours or when the server stops.</p>;
+// Loading and failure replace the list, so neither is ever reported as "nothing here".
+function SavedState({ saved, children }) {
+  if (saved.status === "loading") return <InlineLoading>Loading your meetings…</InlineLoading>;
+  if (saved.status === "failed") return <div className="ad-glass ad-empty" role="alert"><strong>Couldn’t load your meetings</strong>
+    <p><button type="button" className="ad-btn ad-btn--sm" onClick={saved.reload}>Try again</button></p></div>;
+  return children;
+}
 
 // `createCall` exists only where the deployment serves call links. Without it, calls connect by socket ID on /live.
 function StartCall({ liveAvailable, createCall }) {
@@ -75,62 +106,70 @@ function StartCall({ liveAvailable, createCall }) {
   </section>;
 }
 
-export function Home({ username, preview, liveAvailable, createCall }) {
+export function Home({ username, preview, liveAvailable, createCall, recapClient }) {
   const now = useMemo(() => new Date(), []);
-  const { meetings, followUps, sample } = meetingsFor(preview);
+  const saved = useSavedMeetings(preview ? null : recapClient);
+  const { meetings, followUps, sample, real } = listsFor(preview, saved);
+  const pending = real && saved.status !== "ready";
   const needsYou = [...meetings.filter(m => m.state === "needs-approval"), ...followUps];
   const today = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
   return <>
     <h1 tabIndex={-1}>{greeting(now)}, {username}.</h1>
     <p className="ad-lead">{needsYou.length
       ? needsYou.length + (needsYou.length === 1 ? " item needs" : " items need") + " your attention."
-      : "Nothing is waiting for you. Start a call or join one with a call ID."}</p>
+      : pending ? "Start a call or join one with a call ID." : "Nothing is waiting for you. Start a call or join one with a call ID."}</p>
     <StartCall liveAvailable={liveAvailable} createCall={createCall} />
     <section className="ad-sec" aria-labelledby="ad-today">
-      <h2 id="ad-today">Today<span className="ad-sub">{today}</span></h2>
-      {meetings.length ? <RowList label="Today’s meetings">{rows(meetings)}</RowList>
-        : <EmptyState title="No meetings yet">Calls you make or join will be listed here with the state of their recap.</EmptyState>}
+      <h2 id="ad-today">{real ? "Recent meetings" : "Today"}<span className="ad-sub">{today}</span></h2>
+      <SavedState saved={saved}>{meetings.length ? <RowList label={real ? "Recent meetings" : "Today’s meetings"}>{rows(meetings)}</RowList>
+        : <EmptyState title="No meetings yet">{real ? "Calls where you both kept lines will be listed here." : "Calls you make or join will be listed here with the state of their recap."}</EmptyState>}</SavedState>
+      {real && <SavedNote />}
     </section>
-    <section className="ad-sec" aria-labelledby="ad-needs">
+    {!pending && <section className="ad-sec" aria-labelledby="ad-needs">
       <h2 id="ad-needs">Needs you</h2>
       {needsYou.length ? <RowList label="Needs you">{rows(needsYou)}</RowList>
         : <EmptyState title="All clear">Recaps waiting for your approval and follow-ups will show up here.</EmptyState>}
-    </section>
+    </section>}
     {sample && <SampleNote />}
   </>;
 }
 
 const filters = [["all", "All"], ["needs-approval", "Needs approval"], ["no-recap", "No recap"]];
+const savedFilters = [["all", "All"], ["needs-approval", "Needs approval"], ["approved", "Approved"]];
 
-export function Meetings({ preview, historyClient }) {
-  const { meetings, sample } = meetingsFor(preview);
+export function Meetings({ preview, historyClient, recapClient }) {
   const afterCall = useLocation().state?.keptLines === true;
+  const saved = useSavedMeetings(preview ? null : recapClient, afterCall);
+  const { meetings, sample, real } = listsFor(preview, saved);
   const [filter, setFilter] = useState("all");
   const shown = filter === "all" ? meetings : meetings.filter(m => m.state === filter);
   return <>
     <h1 tabIndex={-1}>Meetings</h1>
-    <p className="ad-lead">Every call, with the state of its recap.</p>
+    <p className="ad-lead">{real ? "Calls where you both kept lines, with the state of your recap." : "Every call, with the state of its recap."}</p>
     {meetings.length > 0 && <div className="ad-chips" role="group" aria-label="Filter meetings">
-      {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+      {(real ? savedFilters : filters).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
     </div>}
     {/* Saved history is its own list, so an empty sample list must not claim there are no meetings above it. */}
-    {(meetings.length > 0 || !historyClient) && <section className="ad-sec ad-sec--tight" aria-label="Meeting list">
-      {shown.length ? <RowList label="Meetings">{rows(shown)}</RowList>
-        : <EmptyState title={meetings.length ? "No meetings match this filter" : "No meetings yet"}>{meetings.length ? "Choose another filter to see the rest." : "Calls you make or join will be listed here."}</EmptyState>}
+    {(real || meetings.length > 0 || !historyClient) && <section className="ad-sec ad-sec--tight" aria-label="Meeting list">
+      <SavedState saved={saved}>{shown.length ? <RowList label="Meetings">{rows(shown)}</RowList>
+        : <EmptyState title={meetings.length ? "No meetings match this filter" : "No meetings yet"}>{meetings.length ? "Choose another filter to see the rest." : real ? "Calls where you both kept lines will be listed here." : "Calls you make or join will be listed here."}</EmptyState>}</SavedState>
+      {real && <SavedNote />}
     </section>}
-    {historyClient && <div className="ad-history"><PublicMeetingHistory client={historyClient} waitForSaved={afterCall} /></div>}
+    {historyClient && <div className="ad-history"><PublicMeetingHistory client={historyClient} waitForSaved={afterCall} onRemoved={saved.reload} /></div>}
     {sample && <SampleNote />}
   </>;
 }
 
-export function FollowUps({ preview }) {
-  const { followUps, sample } = meetingsFor(preview);
+export function FollowUps({ preview, recapClient }) {
+  const saved = useSavedMeetings(preview ? null : recapClient);
+  const { followUps, sample, real } = listsFor(preview, saved);
   return <>
     <h1 tabIndex={-1}>Follow-ups</h1>
     <p className="ad-lead">Tasks from approved recaps. Nothing is added until you approve a recap.</p>
     <section className="ad-sec ad-sec--tight" aria-label="Follow-up list">
-      {followUps.length ? <RowList label="Follow-ups">{rows(followUps)}</RowList>
-        : <EmptyState title="No follow-ups yet">Approve a recap and its follow-ups will be collected here.</EmptyState>}
+      <SavedState saved={saved}>{followUps.length ? <RowList label="Follow-ups">{rows(followUps)}</RowList>
+        : <EmptyState title="No follow-ups yet">Approve a recap and its follow-ups will be collected here.</EmptyState>}</SavedState>
+      {real && <SavedNote />}
     </section>
     {sample && <SampleNote />}
   </>;

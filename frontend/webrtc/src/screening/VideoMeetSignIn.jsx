@@ -65,7 +65,7 @@ export function useVideoMeetSession(client) {
   return { session, busy, error, accountDeleted, deleteAccount: credentials => run("deleteAccount", credentials), login: credentials => run("login", credentials), signup: credentials => run("signup", credentials), logout: () => run("logout") };
 }
 
-export default function VideoMeetSignIn({ auth, preview, signup = false, fromNotesExport = false, signupEnabled = true, accountDeletionEnabled = false }) {
+export default function VideoMeetSignIn({ auth, preview, signup = false, fromNotesExport = false, signupEnabled = true, accountDeletionEnabled = false, liveAvailable = false }) {
   // Where the person was headed (for example a call link). It survives the switch between sign in and create account.
   const fromState = useLocation().state?.from;
   const from = typeof fromState === "string" ? fromState : null;
@@ -80,7 +80,7 @@ export default function VideoMeetSignIn({ auth, preview, signup = false, fromNot
       <p className="ad-muted">Notes has its own sign-in. Connecting Notes is optional and only needed to save a recap there.</p></header>
     {preview && <p className="ad-note">Fictional preview. {signup ? <>Use a made-up username and <code>{previewSignupPassword}</code>. The sample account lasts until you reload.</> : <>Use <code>sample-guest</code> and <code>demo-only</code>, or sign in to the sample account you just created.</>} Never enter a real password here.</p>}
     {!preview && signup && allowSignup && <aside className="ad-note" aria-label="About this account pilot">
-      <p><strong>Limited account pilot.</strong> Signups are capped. Live calls and password reset aren’t available in this release.</p>
+      <p><strong>Limited account pilot.</strong> Signups are capped. {liveAvailable ? "Password reset isn’t" : "Live calls and password reset aren’t"} available in this release.</p>
       <p>VideoMeet stores your username, a password hash, and information needed to keep you signed in. Don’t put personal information in your username or reuse a password from another site.</p>
       {accountDeletionEnabled === true && <p>You can delete your VideoMeet account from account settings.</p>}
     </aside>}

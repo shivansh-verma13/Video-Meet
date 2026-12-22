@@ -67,6 +67,7 @@
 .ad-history .or-followups { display: grid; gap: var(--ad-s3); padding: 0; border: 0; background: none; color: inherit; }
 .ad-history .sr-button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--ad-s4); border-radius: var(--ad-r-pill); border: 1px solid var(--ad-line-2); background: var(--ad-glass-2); color: var(--ad-text); font-weight: 600; cursor: pointer; }
 .ad-history input, .ad-history select { min-height: 40px; padding: 0 var(--ad-s4); border: 1px solid var(--ad-line-2); border-radius: var(--ad-r); background: var(--ad-field); color: var(--ad-text); }
+.ad-history blockquote small { display: block; margin-top: var(--ad-s1); }
 .ad-history blockquote { margin: var(--ad-s3) 0; padding-left: var(--ad-s4); border-left: 2px solid var(--ad-line-2); }
 
 /* Sign-in frame */

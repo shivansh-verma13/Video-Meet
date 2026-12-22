@@ -5,7 +5,7 @@ import {base} from "./fixtures.js";
 
 // `waitForSaved`: the person just left a call with kept lines. Saving happens a moment after hang-up, so an empty
 // list is retried a few times before it is reported as empty.
-export function PublicMeetingHistory({client,waitForSaved=false}){
+export function PublicMeetingHistory({client,waitForSaved=false,onRemoved}){
   const inRouter=useInRouterContext(),retries=useRef(waitForSaved?5:0),retryTimer=useRef(null);
   const exportJob=useRef(null),pending=useRef(null),[recaps,setRecaps]=useState([]),[selected,setSelected]=useState(""),[answer,setAnswer]=useState(null),
     [status,setStatus]=useState(""),[question,setQuestion]=useState(""),[confirmRemove,setConfirmRemove]=useState(false);
@@ -74,7 +74,7 @@ export function PublicMeetingHistory({client,waitForSaved=false}){
         <button type="button" className="sr-button" onClick={()=>{
           exportJob.current?.abort();
           setAnswer(null);
-          run(s=>client.revoke(recap,s),()=>{setRecaps(items=>items.filter(item=>item.roomId!==recap.roomId));setSelected("");setConfirmRemove(false);},"Removing saved recap…");
+          run(s=>client.revoke(recap,s),()=>{setRecaps(items=>items.filter(item=>item.roomId!==recap.roomId));setSelected("");setConfirmRemove(false);onRemoved?.();},"Removing saved recap…");
         }}>Remove for both</button>
       </div> : <button type="button" className="sr-button sr-secondary" onClick={()=>setConfirmRemove(true)}>Remove saved recap</button>}
     </> : <p>No saved recaps yet.</p>}

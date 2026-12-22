@@ -216,3 +216,25 @@ test("the lobby captions choice is applied once, so a withdrawal is not undone b
   expect(await screen.findByRole("button", { name: "Captions" })).toHaveAttribute("aria-pressed", "false");
   expect(client.consent).toHaveBeenCalledTimes(2);
 });
+
+test("after a hang-up the host is told the guest is still here, not asking, until they ask again or leave", async () => {
+  open("?call=" + ID);
+  await join();
+  await screen.findAllByText("Waiting for the other person. Share the call link.");
+  await act(async () => mockSockets[0].handlers.roompeer({ callId: ID, name: "Maya", present: true }));
+  await admit("offer-1");
+  await act(async () => mockSockets[0].handlers.callended({ callId: "offer-1" }));
+  expect(screen.getByText("Maya is still here. They can ask to join again.")).toBeVisible();
+  expect(screen.queryByText(/wants to join/)).not.toBeInTheDocument();
+  expect(screen.getByText("Call ended.")).toBeVisible();
+
+  // A real new request still offers Admit.
+  await admit("offer-2");
+  await act(async () => mockSockets[0].handlers.callended({ callId: "offer-2" }));
+  expect(screen.getByText("Maya is still here. They can ask to join again.")).toBeVisible();
+
+  // Once they leave the page, their next arrival is new.
+  await act(async () => mockSockets[0].handlers.roompeer({ callId: ID, name: "Maya", present: false }));
+  await act(async () => mockSockets[0].handlers.roompeer({ callId: ID, name: "Maya", present: true }));
+  expect((await screen.findAllByText("Maya is here and wants to join.")).length).toBeGreaterThan(0);
+});
