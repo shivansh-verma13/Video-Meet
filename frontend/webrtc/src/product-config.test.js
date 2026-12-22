@@ -195,3 +195,18 @@ test("local mode offers only the features the server leaves on, and other modes 
   const plain = await loadVideoMeetConfig({ origin: localOrigin, fetchImpl: jest.fn().mockResolvedValue(json({ mode: "product", callMode: "local-test" })) });
   expect(plain.liveCallConfig).toEqual({ signalingUrl: localOrigin });
 });
+
+test("the hosted pilot connects recap drafts only when the server advertises them", async () => {
+  const setup = { mode: "product", callMode: "public-pilot", relayMode: "public-pilot", publicMeetingAI: true,
+    signalingOrigin: "https://videomeet-portfolio-accounts.onrender.com", signalingTransport: "websocket-ticket" };
+  const load = async config => (await loadVideoMeetConfig({ origin: NETLIFY_ACCOUNT_ORIGIN, requireNetlifyAuth: true,
+    allowPublicCalling: true, fetchImpl: jest.fn().mockResolvedValue(json(config)) })).liveCallConfig;
+  const off = await load(setup);
+  expect(off.recapClient).toBeUndefined();
+  expect(off.publicHistoryClient.recapDrafts).toBeUndefined();
+  const on = await load({ ...setup, recapDraftsEnabled: true });
+  expect(typeof on.recapClient.approve).toBe("function");
+  expect(on.recapClient.local).toBeUndefined();
+  expect(on.publicHistoryClient.recapDrafts).toBe(true);
+  expect(on.createCall).toBeUndefined();
+});

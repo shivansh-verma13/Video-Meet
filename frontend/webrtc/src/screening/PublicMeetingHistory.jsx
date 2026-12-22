@@ -65,9 +65,9 @@ export function PublicMeetingHistory({client,waitForSaved=false,onRemoved}){
       <h3>{recap===recaps[0]?"Latest saved recap":"Saved recap"}</h3>
       <ul>{recap.lines.map(x=><li key={x.segmentId}>{x.text}</li>)}</ul>
       <p>These are confirmed transcript lines. They expire after one day.</p>
-      {client.recapDrafts===true&&inRouter&&recap.epoch&&<p><Link className="sr-button" to={base+"/recap/"+encodeURIComponent(recap.roomId)+"?epoch="+encodeURIComponent(recap.epoch)}>Review draft recap</Link> A private draft built from these lines. You approve it before anything is shared.</p>}
+      {client.recapDrafts===true&&inRouter&&recap.epoch&&<p><Link className="sr-button" to={base+"/recap/"+encodeURIComponent(recap.roomId)+"?epoch="+encodeURIComponent(recap.epoch)}>Review draft recap</Link> A private draft built from these lines. Only you see it, and you approve it.</p>}
       {recap.canExport&&client.notesOrigin&&<p><button type="button" className="sr-button sr-secondary" onClick={openNotes}>
-        Open in Notes</button> You’ll sign in separately and confirm the save.</p>}
+        Open in Notes</button> Notes gets the confirmed lines, not your recap draft. You’ll sign in separately and confirm the save.</p>}
       {confirmRemove ? <div role="group" aria-label="Remove saved recap">
         <p>Remove this recap and its cited lines for both participants?</p>
         <button type="button" className="sr-button sr-secondary" onClick={()=>setConfirmRemove(false)}>Cancel</button>{" "}
